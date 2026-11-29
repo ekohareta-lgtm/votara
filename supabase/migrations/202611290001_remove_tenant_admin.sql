@@ -32,6 +32,13 @@ BEGIN
         RAISE EXCEPTION 'This action only removes tenant-admin assignments';
     END IF;
 
+    -- Serialize admin removals within this organisation so two concurrent
+    -- requests cannot both remove each other's membership and leave no admin.
+    PERFORM 1
+    FROM public.organisations
+    WHERE id = v_membership.organisation_id
+    FOR UPDATE;
+
     SELECT COUNT(*)::integer
     INTO v_remaining_admins
     FROM public.organisation_members
