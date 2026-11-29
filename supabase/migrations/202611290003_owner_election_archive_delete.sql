@@ -5,7 +5,8 @@
 ALTER TABLE public.elections
     ADD COLUMN IF NOT EXISTS is_archived boolean NOT NULL DEFAULT false,
     ADD COLUMN IF NOT EXISTS archived_at timestamptz,
-    ADD COLUMN IF NOT EXISTS archived_by uuid REFERENCES auth.users(id) ON DELETE SET NULL;
+    ADD COLUMN IF NOT EXISTS archived_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS archived_previous_status text;
 
 CREATE INDEX IF NOT EXISTS elections_active_created_idx
     ON public.elections (organisation_id, created_at DESC)
@@ -115,6 +116,8 @@ BEGIN
         SET is_archived = true,
             archived_at = now(),
             archived_by = auth.uid(),
+            archived_previous_status = status,
+            status = 'archived',
             updated_at = now()
         WHERE id = p_election_id;
 
@@ -136,6 +139,8 @@ BEGIN
         SET is_archived = false,
             archived_at = NULL,
             archived_by = NULL,
+            status = COALESCE(archived_previous_status, status),
+            archived_previous_status = NULL,
             updated_at = now()
         WHERE id = p_election_id;
 
