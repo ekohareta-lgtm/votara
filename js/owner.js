@@ -851,6 +851,101 @@ function setOwnerResultsMessage(message, type = '') {
     element.dataset.state = type;
 }
 
+function printOwnerResultsReport(title, contentElement) {
+    if (!contentElement || !contentElement.children.length) return;
+    const printWindow = window.open('', '_blank', 'width=1000,height=800');
+    if (!printWindow) {
+        setOwnerResultsMessage('Allow pop-ups to print the official results report.', 'error');
+        return;
+    }
+    const report = contentElement.cloneNode(true);
+    report.querySelectorAll('button').forEach((button) => button.remove());
+    const safeTitle = String(title || 'Election').replace(/[&<>"']/g, (character) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[character]);
+    printWindow.document.open();
+    printWindow.document.write(`<!DOCTYPE html><html><head><title>${safeTitle} | VOTARA Results</title>
+      <meta charset="utf-8"><style>
+      body{font-family:Arial,sans-serif;color:#172333;margin:32px;}h1{font-size:24px;margin:0 0 6px;}
+      .print-meta{color:#555;margin:0 0 24px;font-size:12px;}h3{margin:18px 0 10px;}
+      table{width:100%;border-collapse:collapse;margin:8px 0 22px;}th,td{text-align:left;padding:10px;border:1px solid #d9dee7;}
+      th{background:#f1f3f6;}@media print{body{margin:15mm;}tr{break-inside:avoid;}}
+      </style></head><body><h1>${safeTitle}</h1>
+      <p class="print-meta">Official election results · VOTARA · Printed ${new Date().toLocaleString()}</p>
+      ${report.innerHTML}</body></html>`);
+    printWindow.document.close();
+    printWindow.focus();
+    printWindow.onload = () => printWindow.print();
+}
+
+function renderPublishedOwnerResults(rows) {
+    const container = $('owner-results-preview');
+    if (!container) return;
+    container.replaceChildren();
+    if (!rows.length) {
+        container.textContent = 'No published result rows are available for this election.';
+        return;
+    }
+    const methodLabels = {
+        student_only: 'Student votes only',
+        direct_addition: 'Student votes + judge points',
+        weighted: 'Weighted student and judge scores',
+        separate: 'Student and judge results reported separately'
+    };
+    const summary = document.createElement('p');
+    summary.textContent = 'Calculation method: ' + (methodLabels[rows[0].calculation_method] || rows[0].calculation_method || 'Not specified');
+    container.appendChild(summary);
+    const groups = new Map();
+    rows.forEach((result) => {
+        if (!groups.has(result.position_id)) groups.set(result.position_id, { title: result.position_title || 'Position', rows: [] });
+        groups.get(result.position_id).rows.push(result);
+    });
+    groups.forEach((group) => {
+        const wrapper = document.createElement('section');
+        wrapper.className = 'owner-panel';
+        wrapper.style.marginTop = '18px';
+        const heading = document.createElement('h3');
+        heading.textContent = group.title;
+        wrapper.appendChild(heading);
+        const tableWrap = document.createElement('div');
+        tableWrap.style.overflowX = 'auto';
+        const table = document.createElement('table');
+        table.className = 'owner-data-table';
+        const thead = document.createElement('thead');
+        const headRow = document.createElement('tr');
+        ['Candidate', 'Student votes', 'Final score'].forEach((label) => {
+            const th = document.createElement('th'); th.textContent = label; headRow.appendChild(th);
+        });
+        thead.appendChild(headRow); table.appendChild(thead);
+        const tbody = document.createElement('tbody');
+        group.rows.forEach((result) => {
+            const row = document.createElement('tr');
+            [result.candidate_name || 'Candidate', Number(result.student_votes || 0).toLocaleString(),
+             result.final_score == null ? 'Reported separately' : Number(result.final_score).toLocaleString(undefined, { maximumFractionDigits: 4 })]
+                .forEach((value) => { const td = document.createElement('td'); td.textContent = value; row.appendChild(td); });
+            tbody.appendChild(row);
+        });
+        table.appendChild(tbody); tableWrap.appendChild(table); wrapper.appendChild(tableWrap); container.appendChild(wrapper);
+    });
+}
+
+async function loadPublishedOwnerResults(election) {
+    const button = $('print-owner-results');
+    const container = $('owner-results-preview');
+    if (button) button.hidden = true;
+    if (!election || election.status !== 'published') return;
+    container.textContent = 'Loading official published results...';
+    try {
+        const { data, error } = await supabase.rpc('get_published_election_results', { p_election_id: election.id });
+        if (error) throw error;
+        renderPublishedOwnerResults(data || []);
+        if (button) button.hidden = !(data || []).length;
+    } catch (error) {
+        console.error('Published owner results loading failed:', error);
+        container.textContent = error.message || 'Unable to load official published results.';
+    }
+}
+
 function renderOwnerResultsPreview(rows) {
     const container = $('owner-results-preview');
     if (!container) return;
@@ -1170,6 +1265,12 @@ function setupOwnerResultsPublication() {
         $('owner-results-preview').textContent = 'Select “Collate and preview” to calculate results. Published elections cannot be republished.';
         updateOwnerResultsControls();
         if (selectedOwnerElection) {
+            if (selectedOwnerElection.status === 'published') {
+                await loadPublishedOwnerResults(selectedOwnerElection);
+            } else {
+                const printButton = $('print-owner-results');
+                if (printButton) printButton.hidden = true;
+            }
             try {
                 await loadOwnerResultConfiguration(selectedOwnerElection);
                 setMessage('owner-result-settings-message', '');
@@ -1186,6 +1287,9 @@ function setupOwnerResultsPublication() {
 
     $('collate-results-button')?.addEventListener('click', collateOwnerResults);
     $('publish-results-button')?.addEventListener('click', publishOwnerResults);
+    $('print-owner-results')?.addEventListener('click', () => {
+        printOwnerResultsReport(selectedOwnerElection?.title || 'Election', $('owner-results-preview'));
+    });
     $('refresh-results-elections')?.addEventListener('click', loadOwnerResultsElections);
     $('refresh-owner-elections')?.addEventListener('click', loadOwnerResultsElections);
 
