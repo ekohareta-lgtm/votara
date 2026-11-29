@@ -546,6 +546,31 @@ async function loadVoterPublishedResults(electionId, electionCard) {
             return;
         }
 
+        // Candidate photos are supplementary to the immutable result snapshot.
+        // If photo access fails, the official scores still render normally.
+        const candidateIds = [...new Set(rows.map((row) => row.candidate_id).filter(Boolean))];
+        const photoByCandidate = new Map();
+        if (candidateIds.length) {
+            const { data: candidates, error: photoError } = await supabase
+                .from("candidates")
+                .select("id, photo_path")
+                .in("id", candidateIds);
+
+            if (!photoError) {
+                (candidates || []).forEach((candidate) => {
+                    if (!candidate.photo_path) return;
+                    const { data: publicPhoto } = supabase.storage
+                        .from("candidate-photos")
+                        .getPublicUrl(candidate.photo_path);
+                    if (publicPhoto?.publicUrl) {
+                        photoByCandidate.set(candidate.id, publicPhoto.publicUrl);
+                    }
+                });
+            } else {
+                console.warn("Candidate result photos could not be loaded:", photoError);
+            }
+        }
+
         const heading = document.createElement("h3");
         heading.textContent = "Official election results";
         panel.appendChild(heading);
@@ -561,62 +586,112 @@ async function loadVoterPublishedResults(electionId, electionCard) {
             groups.get(result.position_id).rows.push(result);
         });
 
+        const crownMarkup = '<svg class="results-winner-crown" viewBox="0 0 48 38" role="img" aria-label="Winner crown" xmlns="http://www.w3.org/2000/svg"><path d="M5 10l9 8 10-13 10 13 9-8-4 21H9L5 10z" fill="#E6B84F" stroke="#A87519" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 27h28" stroke="#FFF0B5" stroke-width="2" stroke-linecap="round"/><circle cx="5" cy="9" r="3" fill="#F6D77D"/><circle cx="24" cy="4" r="3" fill="#F6D77D"/><circle cx="43" cy="9" r="3" fill="#F6D77D"/></svg>';
+
         groups.forEach((group) => {
             const section = document.createElement("section");
-            section.style.marginTop = "16px";
+            section.className = "results-position-section";
 
             const title = document.createElement("h4");
+            title.className = "results-position-title";
             title.textContent = group.title;
             section.appendChild(title);
 
-            const tableWrap = document.createElement("div");
-            tableWrap.style.overflowX = "auto";
+            const numericFinalScores = group.rows
+                .map((result) => result.final_score == null ? null : Number(result.final_score))
+                .filter((score) => score !== null && Number.isFinite(score));
+            const hasFinalScores = numericFinalScores.length > 0;
+            const comparisonScore = (result) => {
+                if (hasFinalScores) {
+                    return result.final_score == null ? Number.NEGATIVE_INFINITY : Number(result.final_score);
+                }
+                return Number(result.student_votes || 0);
+            };
+            const highestScore = Math.max(...group.rows.map(comparisonScore));
+            const winners = new Set(
+                group.rows
+                    .filter((result) => comparisonScore(result) === highestScore)
+                    .map((result) => result.candidate_id)
+            );
 
-            const table = document.createElement("table");
-            table.style.width = "100%";
-            table.style.borderCollapse = "collapse";
+            group.rows
+                .slice()
+                .sort((a, b) => comparisonScore(b) - comparisonScore(a))
+                .forEach((result) => {
+                    const isWinner = result.candidate_id && winners.has(result.candidate_id);
+                    const card = document.createElement("article");
+                    card.className = "results-candidate-card" + (isWinner ? " is-winner" : "");
 
-            const thead = document.createElement("thead");
-            const headerRow = document.createElement("tr");
-            ["Candidate", "Student votes", "Final score"].forEach((label) => {
-                const th = document.createElement("th");
-                th.textContent = label;
-                th.style.textAlign = "left";
-                th.style.padding = "10px";
-                headerRow.appendChild(th);
-            });
-            thead.appendChild(headerRow);
-            table.appendChild(thead);
+                    if (isWinner) {
+                        const celebration = document.createElement("div");
+                        celebration.className = "results-confetti";
+                        celebration.setAttribute("aria-hidden", "true");
+                        for (let index = 0; index < 14; index += 1) {
+                            const piece = document.createElement("span");
+                            piece.style.setProperty("--confetti-x", (index * 7.7) + "%");
+                            piece.style.setProperty("--confetti-delay", ((index % 7) * -0.23) + "s");
+                            piece.style.setProperty("--confetti-rotate", (index * 41) + "deg");
+                            celebration.appendChild(piece);
+                        }
+                        card.appendChild(celebration);
+                    }
 
-            const tbody = document.createElement("tbody");
-            group.rows.forEach((result) => {
-                const row = document.createElement("tr");
-                const candidateCell = document.createElement("td");
-                candidateCell.textContent = result.candidate_name || "Candidate";
-                const votesCell = document.createElement("td");
-                votesCell.textContent = Number(result.student_votes || 0).toLocaleString();
-                const scoreCell = document.createElement("td");
-                scoreCell.textContent = result.final_score == null
-                    ? "Reported separately"
-                    : Number(result.final_score).toLocaleString(undefined, { maximumFractionDigits: 4 });
+                    const photoUrl = photoByCandidate.get(result.candidate_id);
+                    if (photoUrl) {
+                        const photo = document.createElement("img");
+                        photo.className = "results-candidate-photo";
+                        photo.src = photoUrl;
+                        photo.alt = (result.candidate_name || "Candidate") + " photograph";
+                        photo.loading = "lazy";
+                        card.appendChild(photo);
+                    }
 
-                [candidateCell, votesCell, scoreCell].forEach((cell) => {
-                    cell.style.padding = "10px";
-                    cell.style.borderTop = "1px solid rgba(128,128,128,0.15)";
+                    const details = document.createElement("div");
+                    details.className = "results-candidate-details";
+
+                    const nameLine = document.createElement("div");
+                    nameLine.className = "results-candidate-name-line";
+                    if (isWinner) {
+                        const crown = document.createElement("span");
+                        crown.innerHTML = crownMarkup;
+                        nameLine.appendChild(crown.firstElementChild);
+                    }
+
+                    const name = document.createElement("strong");
+                    name.className = "results-candidate-name";
+                    name.textContent = result.candidate_name || "Candidate";
+                    nameLine.appendChild(name);
+                    details.appendChild(nameLine);
+
+                    if (isWinner) {
+                        const badge = document.createElement("span");
+                        badge.className = "results-winner-label";
+                        badge.textContent = hasFinalScores ? "Winner" : "Student vote leader";
+                        details.appendChild(badge);
+                    }
+
+                    const metrics = document.createElement("div");
+                    metrics.className = "results-candidate-metrics";
+                    const votes = document.createElement("span");
+                    votes.textContent = Number(result.student_votes || 0).toLocaleString() + " student votes";
+                    metrics.appendChild(votes);
+
+                    if (result.final_score != null) {
+                        const score = document.createElement("span");
+                        score.textContent = "Final score: " + Number(result.final_score).toLocaleString(undefined, { maximumFractionDigits: 4 });
+                        metrics.appendChild(score);
+                    } else {
+                        const separate = document.createElement("span");
+                        separate.textContent = "Scores reported separately";
+                        metrics.appendChild(separate);
+                    }
+                    details.appendChild(metrics);
+                    card.appendChild(details);
+                    section.appendChild(card);
                 });
-                row.append(candidateCell, votesCell, scoreCell);
-                tbody.appendChild(row);
-            });
-            table.appendChild(tbody);
-            tableWrap.appendChild(table);
-            section.appendChild(tableWrap);
+
             panel.appendChild(section);
         });
-
-        const note = document.createElement("p");
-        note.textContent = "These are the official published results. Individual judge scores are not displayed.";
-        note.style.marginTop = "16px";
-        panel.appendChild(note);
     } catch (error) {
         console.error("Published voter results loading failed:", error);
         panel.textContent = error.message || "Unable to load published results.";
