@@ -1439,3 +1439,18 @@
         grid-column: 1;
     }
 }
+
+
+/* Destructive actions */
+.button-danger {
+  background: #fff1f0;
+  color: #b42318;
+  border: 1px solid #f2b8b5;
+}
+.button-danger:hover:not(:disabled) {
+  background: #ffe2df;
+}
+.button-danger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
