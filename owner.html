@@ -55,6 +55,11 @@
                 <span>Administrators</span>
             </a>
 
+            <a href="#election-management" class="owner-nav-link" data-section="election-management">
+                <span class="owner-nav-icon">◷</span>
+                <span>Election management</span>
+            </a>
+
             <a href="#results-management" class="owner-nav-link" data-section="results-management">
                 <span class="owner-nav-icon">▥</span>
                 <span>Results publication</span>
@@ -246,6 +251,29 @@
 
                     <div id="administrators-content" class="owner-panel owner-table-panel">
                         <p class="owner-loading">Loading administrators...</p>
+                    </div>
+                </div>
+            </section>
+
+            <section id="election-management" class="owner-section">
+                <div class="owner-section-heading">
+                    <div>
+                        <span class="owner-eyebrow">PLATFORM OVERSIGHT</span>
+                        <h2>Election management</h2>
+                        <p>Review elections across all organisations and remove unused drafts.</p>
+                    </div>
+                    <button type="button" id="refresh-owner-elections" class="owner-button owner-button-secondary">↻ Refresh</button>
+                </div>
+                <div class="owner-panel">
+                    <div class="owner-panel-heading">
+                        <div>
+                            <h3>All platform elections</h3>
+                            <p>Only unused draft elections can be deleted.</p>
+                        </div>
+                        <span class="owner-panel-tag">PLATFORM OWNER</span>
+                    </div>
+                    <div id="owner-election-management-list">
+                        <p class="owner-loading">Loading elections...</p>
                     </div>
                 </div>
             </section>
