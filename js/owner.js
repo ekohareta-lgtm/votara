@@ -959,12 +959,13 @@ async function loadOwnerResultsElections() {
     try {
         const { data, error } = await supabase
             .from('elections')
-            .select('id, title, status, voting_ends_at')
+            .select('id, title, status, voting_ends_at, organisation_id')
             .order('created_at', { ascending: false });
 
         if (error) throw error;
 
         ownerElectionRows = data || [];
+        renderOwnerElectionManagement();
         select.replaceChildren();
 
         const placeholder = document.createElement('option');
@@ -993,6 +994,83 @@ async function loadOwnerResultsElections() {
         preview.textContent = error.message || 'Could not load elections.';
         setOwnerResultsMessage('Unable to load elections. Check owner access and election read permissions.', 'error');
     }
+}
+
+function renderOwnerElectionManagement() {
+    const container = $('owner-election-management-list');
+    if (!container) return;
+
+    container.replaceChildren();
+    if (!ownerElectionRows.length) {
+        container.textContent = 'No elections have been created yet.';
+        return;
+    }
+
+    const tableWrap = document.createElement('div');
+    tableWrap.style.overflowX = 'auto';
+    const table = document.createElement('table');
+    table.className = 'owner-data-table';
+    const head = document.createElement('thead');
+    const headRow = document.createElement('tr');
+    ['Election', 'Organisation ID', 'Status', 'Action'].forEach((label) => {
+        const th = document.createElement('th');
+        th.textContent = label;
+        headRow.appendChild(th);
+    });
+    head.appendChild(headRow);
+    table.appendChild(head);
+
+    const body = document.createElement('tbody');
+    ownerElectionRows.forEach((election) => {
+        const row = document.createElement('tr');
+        const titleCell = document.createElement('td');
+        titleCell.textContent = election.title || 'Untitled election';
+        const organisationCell = document.createElement('td');
+        organisationCell.textContent = election.organisation_id || 'Unknown';
+        const statusCell = document.createElement('td');
+        statusCell.textContent = (election.status || 'unknown').replaceAll('_', ' ');
+
+        const actionCell = document.createElement('td');
+        if (election.status === 'draft') {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'owner-button owner-button-danger';
+            button.textContent = 'Delete draft';
+            button.addEventListener('click', async () => {
+                const confirmed = window.confirm(
+                    'Delete the draft election "' + (election.title || 'Untitled election') +
+                    '"? This cannot be undone. Drafts with registrations, ballots or judge scores are protected.'
+                );
+                if (!confirmed) return;
+
+                button.disabled = true;
+                button.textContent = 'Deleting...';
+                try {
+                    const { error } = await supabase.rpc('delete_draft_election', {
+                        p_election_id: election.id
+                    });
+                    if (error) throw error;
+                    await loadOwnerResultsElections();
+                    setOwnerResultsMessage('Draft election deleted successfully.', 'success');
+                } catch (error) {
+                    console.error('Owner election deletion failed:', error);
+                    window.alert(error.message || 'Unable to delete this draft election.');
+                    button.disabled = false;
+                    button.textContent = 'Delete draft';
+                }
+            });
+            actionCell.appendChild(button);
+        } else {
+            actionCell.textContent = 'Protected';
+        }
+
+        row.append(titleCell, organisationCell, statusCell, actionCell);
+        body.appendChild(row);
+    });
+
+    table.appendChild(body);
+    tableWrap.appendChild(table);
+    container.appendChild(tableWrap);
 }
 
 async function collateOwnerResults() {
@@ -1098,6 +1176,7 @@ function setupOwnerResultsPublication() {
     $('collate-results-button')?.addEventListener('click', collateOwnerResults);
     $('publish-results-button')?.addEventListener('click', publishOwnerResults);
     $('refresh-results-elections')?.addEventListener('click', loadOwnerResultsElections);
+    $('refresh-owner-elections')?.addEventListener('click', loadOwnerResultsElections);
 
     loadOwnerResultsElections();
 }
