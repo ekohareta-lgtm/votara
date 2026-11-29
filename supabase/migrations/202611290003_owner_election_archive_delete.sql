@@ -3,6 +3,13 @@
 -- Permanent deletion is explicit and writes a durable audit event first.
 
 ALTER TABLE public.elections
+    DROP CONSTRAINT IF EXISTS elections_status_check;
+
+ALTER TABLE public.elections
+    ADD CONSTRAINT elections_status_check
+    CHECK (status = ANY (ARRAY['draft'::text, 'scheduled'::text, 'registration_open'::text, 'voting_open'::text, 'collating'::text, 'published'::text, 'cancelled'::text, 'archived'::text]));
+
+ALTER TABLE public.elections
     ADD COLUMN IF NOT EXISTS is_archived boolean NOT NULL DEFAULT false,
     ADD COLUMN IF NOT EXISTS archived_at timestamptz,
     ADD COLUMN IF NOT EXISTS archived_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
@@ -94,7 +101,7 @@ BEGIN
         RAISE EXCEPTION 'Only the platform owner can manage or delete elections';
     END IF;
 
-    IF p_action NOT IN ('archive', 'restore', 'delete') THEN
+    IF p_action IS NULL OR p_action NOT IN ('archive', 'restore', 'delete') THEN
         RAISE EXCEPTION 'Unsupported election action';
     END IF;
 
