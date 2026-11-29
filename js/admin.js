@@ -1948,6 +1948,38 @@ const resultsContent = document.getElementById("results-content");
 
 let publishedResults = [];
 
+function printResultsReport(title, contentElement) {
+  if (!contentElement || !contentElement.children.length) return;
+  const printWindow = window.open("", "_blank", "width=1000,height=800");
+  if (!printWindow) {
+    showMessage("Allow pop-ups to print the results report.");
+    return;
+  }
+
+  const report = contentElement.cloneNode(true);
+  report.querySelectorAll("button").forEach((button) => button.remove());
+  printWindow.document.open();
+  printWindow.document.write(`<!DOCTYPE html><html><head><title>${title} | VOTARA Results</title>
+    <meta charset="utf-8"><style>
+      body{font-family:Arial,sans-serif;color:#172333;margin:32px;}
+      h1{font-size:24px;margin:0 0 6px;} .print-meta{color:#555;margin:0 0 24px;font-size:12px;}
+      h3{margin:18px 0 10px;} table{width:100%;border-collapse:collapse;margin:8px 0 22px;}
+      th,td{text-align:left;padding:10px;border:1px solid #d9dee7;} th{background:#f1f3f6;}
+      .results-summary{margin-bottom:18px;} @media print{body{margin:15mm;}tr{break-inside:avoid;}}
+    </style></head><body><h1>${escapePrintText(title)}</h1>
+    <p class="print-meta">Official election results · VOTARA · Printed ${new Date().toLocaleString()}</p>
+    ${report.innerHTML}</body></html>`);
+  printWindow.document.close();
+  printWindow.focus();
+  printWindow.onload = () => printWindow.print();
+}
+
+function escapePrintText(value) {
+  return String(value || "").replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[character]);
+}
+
 function initialiseResultsSection() {
   if (!resultsElectionSelect || !resultsContent) return;
 
@@ -1983,6 +2015,11 @@ function initialiseResultsSection() {
   resultsElectionSelect.addEventListener("change", () => {
     loadPublishedResults(resultsElectionSelect.value);
   });
+
+  document.getElementById("print-admin-results")?.addEventListener("click", () => {
+    const selected = resultsElectionSelect.selectedOptions[0]?.textContent || "Election";
+    printResultsReport(selected, resultsContent);
+  });
 }
 
 async function loadPublishedResults(electionId) {
@@ -2008,6 +2045,8 @@ async function loadPublishedResults(electionId) {
     publishedResults = data || [];
 
     renderPublishedResults();
+    const printButton = document.getElementById("print-admin-results");
+    if (printButton) printButton.hidden = publishedResults.length === 0;
 
   } catch (error) {
     console.error("Results loading error:", error);
@@ -2021,6 +2060,8 @@ function renderPublishedResults() {
   resultsContent.replaceChildren();
 
   if (publishedResults.length === 0) {
+    const printButton = document.getElementById("print-admin-results");
+    if (printButton) printButton.hidden = true;
     resultsContent.innerHTML = `
       <div class="empty-state-icon">▥</div>
       <h4>No results to display</h4>
