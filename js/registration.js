@@ -169,7 +169,7 @@ form.addEventListener('submit', async (event) => {
         }
 
         const confirmationUrl = new URL(
-            './registration.html',
+            './register.html',
             window.location.href
         )
 
