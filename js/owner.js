@@ -606,10 +606,9 @@ async function loadOwnerResultConfiguration(election) {
     });
 
     if (ownerPositions.length) {
-        const rulesResult = await supabase
-            .from('position_judging_rules')
-            .select('position_id, judging_enabled, scoring_mode, max_points_per_candidate, position_points_pool')
-            .in('position_id', ownerPositions.map((position) => position.id));
+        const rulesResult = await supabase.rpc('get_position_judging_rules', {
+            p_election_id: election.id
+        });
         if (rulesResult.error) throw rulesResult.error;
         ownerPositionRules = rulesResult.data || [];
         positionSelect.value = ownerPositions[0].id;
