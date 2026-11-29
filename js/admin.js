@@ -1018,6 +1018,81 @@ if (signOutButton) {
 // CANDIDATE MANAGEMENT
 // ========================================
 
+const CANDIDATE_PHOTO_BUCKET = "candidate-photos";
+const MAX_CANDIDATE_PHOTO_BYTES = 5 * 1024 * 1024;
+const CANDIDATE_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+function validateCandidatePhoto(file) {
+  if (!file) return null;
+  if (!CANDIDATE_PHOTO_TYPES.includes(file.type)) {
+    throw new Error("Choose a JPG, PNG or WebP image.");
+  }
+  if (file.size > MAX_CANDIDATE_PHOTO_BYTES) {
+    throw new Error("Candidate photos must be 5 MB or smaller.");
+  }
+  return file;
+}
+
+function candidatePhotoPath(file, electionId, candidateId) {
+  const extension = ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" })[file.type];
+  return `${currentOrganisation}/${electionId}/${candidateId}.${extension}`;
+}
+
+function candidatePhotoUrl(path) {
+  if (!path) return null;
+  return supabase.storage.from(CANDIDATE_PHOTO_BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
+async function removeCandidatePhoto(path) {
+  if (!path) return;
+  const { error } = await supabase.storage.from(CANDIDATE_PHOTO_BUCKET).remove([path]);
+  if (error) throw error;
+}
+
+async function updateCandidatePhoto(candidate, file, remove = false) {
+  const oldPath = candidate.photo_path || null;
+  let newPath = oldPath;
+
+  if (file) {
+    validateCandidatePhoto(file);
+    newPath = candidatePhotoPath(file, candidate.election_id, candidate.id);
+    const { error: uploadError } = await supabase.storage
+      .from(CANDIDATE_PHOTO_BUCKET)
+      .upload(newPath, file, { upsert: true, contentType: file.type, cacheControl: "3600" });
+    if (uploadError) throw uploadError;
+  } else if (remove) {
+    newPath = null;
+  } else {
+    return;
+  }
+
+  const { error } = await supabase.from("candidates")
+    .update({ photo_path: newPath })
+    .eq("id", candidate.id)
+    .eq("election_id", candidate.election_id);
+  if (error) {
+    if (file && newPath && newPath !== oldPath) {
+      await supabase.storage.from(CANDIDATE_PHOTO_BUCKET).remove([newPath]);
+    }
+    throw error;
+  }
+
+  if (oldPath && oldPath !== newPath) {
+    try { await removeCandidatePhoto(oldPath); }
+    catch (cleanupError) { console.warn("Old candidate photo cleanup failed:", cleanupError); }
+  }
+}
+
+function chooseCandidatePhoto() {
+  return new Promise(resolve => {
+    const picker = document.createElement("input");
+    picker.type = "file";
+    picker.accept = "image/jpeg,image/png,image/webp";
+    picker.addEventListener("change", () => resolve(picker.files?.[0] || null), { once: true });
+    picker.click();
+  });
+}
+
 let candidateElectionId = null;
 let candidatePositions = [];
 let candidates = [];
@@ -1085,6 +1160,13 @@ function initialiseCandidateSection() {
           <input id="candidate-order" type="number" min="0" value="0">
         </div>
 
+        <div class="admin-form-group candidate-photo-field">
+          <label for="candidate-photo">Candidate photograph</label>
+          <input id="candidate-photo" type="file" accept="image/jpeg,image/png,image/webp">
+          <small>JPG, PNG or WebP. Maximum 5 MB.</small>
+          <img id="candidate-photo-preview" class="candidate-photo-preview" alt="Candidate photo preview" hidden>
+        </div>
+
         <button type="submit" id="save-candidate-button">
           Add candidate
         </button>
@@ -1123,6 +1205,26 @@ function initialiseCandidateSection() {
   electionSelect.addEventListener("change", async () => {
     candidateElectionId = electionSelect.value || null;
     await loadCandidatePositions();
+  });
+
+  const photoInput = document.getElementById("candidate-photo");
+  const photoPreview = document.getElementById("candidate-photo-preview");
+  photoInput.addEventListener("change", () => {
+    const file = photoInput.files?.[0];
+    if (!file) {
+      photoPreview.hidden = true;
+      photoPreview.removeAttribute("src");
+      return;
+    }
+    try {
+      validateCandidatePhoto(file);
+      photoPreview.src = URL.createObjectURL(file);
+      photoPreview.hidden = false;
+    } catch (error) {
+      photoInput.value = "";
+      photoPreview.hidden = true;
+      document.getElementById("candidate-form-message").textContent = error.message;
+    }
   });
 
   form.addEventListener("submit", saveCandidate);
@@ -1251,6 +1353,15 @@ function renderCandidates() {
       const name = document.createElement("h4");
       name.textContent = candidate.full_name;
 
+      if (candidate.photo_path) {
+        const photo = document.createElement("img");
+        photo.className = "candidate-admin-photo";
+        photo.src = candidatePhotoUrl(candidate.photo_path);
+        photo.alt = `${candidate.full_name} candidate photograph`;
+        photo.loading = "lazy";
+        card.appendChild(photo);
+      }
+
       const department = document.createElement("p");
       department.textContent =
         candidate.department || "Department not provided";
@@ -1274,6 +1385,37 @@ function renderCandidates() {
       editButton.textContent = "Edit";
       editButton.addEventListener("click", () => editCandidate(candidate));
 
+      const photoButton = document.createElement("button");
+      photoButton.type = "button";
+      photoButton.textContent = candidate.photo_path ? "Replace photo" : "Add photo";
+      photoButton.addEventListener("click", async () => {
+        try {
+          const file = await chooseCandidatePhoto();
+          if (!file) return;
+          validateCandidatePhoto(file);
+          await updateCandidatePhoto(candidate, file);
+          await loadCandidates();
+          showMessage("Candidate photo updated.", "success");
+        } catch (error) {
+          window.alert(error.message || "Unable to update candidate photo.");
+        }
+      });
+
+      const removePhotoButton = document.createElement("button");
+      removePhotoButton.type = "button";
+      removePhotoButton.textContent = "Remove photo";
+      removePhotoButton.disabled = !candidate.photo_path;
+      removePhotoButton.addEventListener("click", async () => {
+        if (!candidate.photo_path || !window.confirm(`Remove ${candidate.full_name}'s photo?`)) return;
+        try {
+          await updateCandidatePhoto(candidate, null, true);
+          await loadCandidates();
+          showMessage("Candidate photo removed.", "success");
+        } catch (error) {
+          window.alert(error.message || "Unable to remove candidate photo.");
+        }
+      });
+
       const deleteButton = document.createElement("button");
       deleteButton.type = "button";
       deleteButton.textContent = "Delete";
@@ -1282,7 +1424,7 @@ function renderCandidates() {
         () => deleteCandidate(candidate)
       );
 
-      actions.append(editButton, deleteButton);
+      actions.append(editButton, photoButton, removePhotoButton, deleteButton);
       card.append(name, department, matric, status, manifesto, actions);
       group.appendChild(card);
     });
@@ -1344,16 +1486,35 @@ async function saveCandidate(event) {
   button.textContent = "Saving...";
   message.textContent = "";
 
+  let uploadedPhotoPath = null;
   try {
+    const photoFile = document.getElementById("candidate-photo").files?.[0] || null;
+    validateCandidatePhoto(photoFile);
+    const candidateId = crypto.randomUUID();
+
+    if (photoFile) {
+      uploadedPhotoPath = candidatePhotoPath(photoFile, candidateElectionId, candidateId);
+      const { error: uploadError } = await supabase.storage
+        .from(CANDIDATE_PHOTO_BUCKET)
+        .upload(uploadedPhotoPath, photoFile, {
+          upsert: false,
+          contentType: photoFile.type,
+          cacheControl: "3600"
+        });
+      if (uploadError) throw uploadError;
+    }
+
     const { error } = await supabase
       .from("candidates")
       .insert({
+        id: candidateId,
         election_id: candidateElectionId,
         position_id: positionId,
         full_name: fullName,
         department: department || null,
         matric_number: matricNumber || null,
         manifesto: manifesto || null,
+        photo_path: uploadedPhotoPath,
         status: "pending",
         display_order: displayOrder
       });
@@ -1369,6 +1530,11 @@ async function saveCandidate(event) {
     await loadCandidates();
 
   } catch (error) {
+    if (uploadedPhotoPath) {
+      const { error: cleanupError } = await supabase.storage
+        .from(CANDIDATE_PHOTO_BUCKET).remove([uploadedPhotoPath]);
+      if (cleanupError) console.warn("Failed to clean up candidate photo:", cleanupError);
+    }
     console.error("Candidate creation error:", error);
     message.textContent =
       error.message || "Unable to add candidate.";
@@ -1469,6 +1635,11 @@ async function deleteCandidate(candidate) {
       .eq("election_id", candidateElectionId);
 
     if (error) throw error;
+
+    if (candidate.photo_path) {
+      try { await removeCandidatePhoto(candidate.photo_path); }
+      catch (cleanupError) { console.warn("Candidate photo cleanup failed:", cleanupError); }
+    }
 
     await loadCandidates();
     showMessage("Candidate deleted successfully.", "success");
