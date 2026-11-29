@@ -469,6 +469,7 @@ async function loadElections() {
       created_at
     `)
     .eq("organisation_id", currentOrganisation)
+    .eq("is_archived", false)
     .order("created_at", { ascending: false });
 
   if (error) throw error;
