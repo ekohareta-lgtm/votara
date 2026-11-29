@@ -278,6 +278,80 @@
                         </select>
                     </div>
 
+                    <div id="owner-result-settings" class="owner-result-settings" hidden>
+                        <div class="owner-panel owner-result-config-panel">
+                            <div class="owner-panel-heading">
+                                <div>
+                                    <h3>Calculation configuration</h3>
+                                    <p>Choose how student votes and judge points contribute to the result.</p>
+                                </div>
+                            </div>
+                            <div class="owner-result-config-grid">
+                                <div class="owner-form-field">
+                                    <label for="owner-calculation-method">Calculation method</label>
+                                    <select id="owner-calculation-method">
+                                        <option value="">Choose a method</option>
+                                        <option value="student_only">Student votes only</option>
+                                        <option value="direct_addition">Direct addition</option>
+                                        <option value="weighted">Weighted student and judge scores</option>
+                                        <option value="separate">Report separately</option>
+                                    </select>
+                                </div>
+                                <div class="owner-form-field owner-weight-field">
+                                    <label for="owner-student-weight">Student weight (%)</label>
+                                    <input id="owner-student-weight" type="number" min="0" max="100" step="0.01">
+                                </div>
+                                <div class="owner-form-field owner-weight-field">
+                                    <label for="owner-judge-weight">Judge weight (%)</label>
+                                    <input id="owner-judge-weight" type="number" min="0" max="100" step="0.01">
+                                </div>
+                            </div>
+                            <p id="owner-result-settings-message" class="owner-message" role="status"></p>
+                            <button type="button" id="save-owner-result-settings" class="owner-button owner-button-primary">Save calculation settings</button>
+                        </div>
+
+                        <div class="owner-panel owner-result-config-panel">
+                            <div class="owner-panel-heading">
+                                <div>
+                                    <h3>Position-level judging</h3>
+                                    <p>Enable judging only for positions that should receive judge points.</p>
+                                </div>
+                            </div>
+                            <div class="owner-result-config-grid">
+                                <div class="owner-form-field">
+                                    <label for="owner-judging-position">Position</label>
+                                    <select id="owner-judging-position"><option value="">Choose a position</option></select>
+                                </div>
+                                <div class="owner-form-field">
+                                    <label for="owner-scoring-mode">Scoring mode</label>
+                                    <select id="owner-scoring-mode">
+                                        <option value="per_candidate">Points per candidate</option>
+                                        <option value="per_position">Shared points pool for position</option>
+                                    </select>
+                                </div>
+                                <div class="owner-form-field">
+                                    <label for="owner-scoring-limit" id="owner-scoring-limit-label">Maximum points per candidate</label>
+                                    <input id="owner-scoring-limit" type="number" min="0.01" step="0.01">
+                                </div>
+                            </div>
+                            <label class="owner-inline-check"><input id="owner-judging-enabled" type="checkbox"> Enable judging for this position</label>
+                            <p id="owner-position-rule-message" class="owner-message" role="status"></p>
+                            <button type="button" id="save-owner-position-rule" class="owner-button owner-button-primary">Save position rule</button>
+                        </div>
+                    </div>
+
+                    <div id="owner-judge-score-entry" class="owner-panel owner-judge-score-panel" hidden>
+                        <div class="owner-panel-heading">
+                            <div>
+                                <h3>Private judge-score entry</h3>
+                                <p>Only the platform owner can view and enter these scores.</p>
+                            </div>
+                            <button type="button" id="refresh-owner-judge-scores" class="owner-button owner-button-secondary">Refresh scores</button>
+                        </div>
+                        <div id="owner-judge-score-list"><p class="owner-loading">Select an election to load judge scores.</p></div>
+                        <p id="owner-judge-score-message" class="owner-message" role="status"></p>
+                    </div>
+
                     <div id="owner-results-status" class="owner-message" role="status">
                         Select an election to begin.
                     </div>
