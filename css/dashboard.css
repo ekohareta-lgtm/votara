@@ -1031,3 +1031,14 @@
         animation: none;
     }
 }
+
+
+.ballot-candidate-photo {
+    width: 76px;
+    height: 76px;
+    flex: 0 0 76px;
+    border-radius: 12px;
+    object-fit: cover;
+    background: #eef0f4;
+}
+.ballot-candidate-details { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
