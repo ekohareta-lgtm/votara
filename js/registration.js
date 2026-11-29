@@ -168,9 +168,11 @@ form.addEventListener('submit', async (event) => {
             )
         }
 
+        // Always send confirmation links back to the deployed application.
+        // Do not derive this from the current browser URL: stale/local builds
+        // can otherwise generate localhost confirmation links for real voters.
         const confirmationUrl = new URL(
-            './register.html',
-            window.location.href
+            'https://votarang.netlify.app/register.html'
         )
 
         confirmationUrl.searchParams.set('election', electionId)
