@@ -80,3 +80,45 @@ textarea:focus-visible {
 [hidden] {
     display: none !important;
 }
+
+
+/* iPhone and mobile Safari finishing layer */
+html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scroll-padding-top: env(safe-area-inset-top);
+}
+
+@supports (height: 100dvh) {
+    .login-main,
+    .registration-main,
+    .admin-body {
+        min-height: 100dvh;
+    }
+}
+
+@media (max-width: 760px) {
+    body {
+        min-width: 320px;
+        overflow-x: hidden;
+    }
+
+    input,
+    select,
+    textarea {
+        font-size: 16px;
+    }
+
+    button,
+    [role="button"],
+    input[type="submit"] {
+        min-height: 44px;
+        touch-action: manipulation;
+    }
+
+    img,
+    video,
+    iframe {
+        max-width: 100%;
+    }
+}
