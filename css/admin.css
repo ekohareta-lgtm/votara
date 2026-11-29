@@ -1454,3 +1454,18 @@
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+
+/* Candidate photograph management */
+.candidate-photo-preview,
+.candidate-admin-photo {
+  display: block;
+  width: 112px;
+  height: 112px;
+  margin-top: 10px;
+  border-radius: 12px;
+  object-fit: cover;
+  background: #f1f2f6;
+}
+.candidate-photo-field small { display: block; margin-top: 6px; color: var(--admin-muted); }
+.candidate-admin-photo { width: 88px; height: 88px; margin: 0 0 12px; }
