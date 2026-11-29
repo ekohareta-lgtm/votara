@@ -1,0 +1,132 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#101827">
+    <title>Student Dashboard | VOTARA</title>
+
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/dashboard.css">
+</head>
+<body class="dashboard-body">
+
+    <header class="navbar dashboard-navbar">
+        <a href="./index.html" class="logo">VOTA<span>RA</span></a>
+
+        <div class="dashboard-nav-right">
+            <span class="student-nav-label">Student portal</span>
+            <button type="button" id="logout-button" class="logout-button">
+                Log out
+            </button>
+        </div>
+    </header>
+
+    <main class="dashboard-container">
+
+        <section class="dashboard-welcome">
+            <div>
+                <p class="dashboard-eyebrow">YOUR VOTARA SPACE</p>
+                <h1 id="welcome-heading">Welcome to VOTARA</h1>
+                <p id="student-details">Loading your account...</p>
+            </div>
+
+            <div class="welcome-mark">V</div>
+        </section>
+
+        <section class="dashboard-section">
+            <div class="section-heading">
+                <div>
+                    <p class="dashboard-eyebrow">PARTICIPATION</p>
+                    <h2>Your elections</h2>
+                    <p>Follow your registered elections and stay informed.</p>
+                </div>
+
+                <span id="election-count" class="election-count">0 elections</span>
+            </div>
+
+            <div id="dashboard-message" class="dashboard-message" role="status">
+                Loading your elections...
+            </div>
+
+            <div id="elections-list" class="student-elections-grid"></div>
+        </section>
+
+    </main>
+
+    <!-- Ballot interface -->
+    <div id="ballot-modal" class="ballot-modal" hidden>
+        <div class="ballot-modal-backdrop"></div>
+
+        <section
+            class="ballot-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ballot-title"
+        >
+            <div class="ballot-header">
+                <div>
+                    <p class="dashboard-eyebrow">VOTARA BALLOT</p>
+                    <h2 id="ballot-title">Cast your vote</h2>
+                    <p id="ballot-election-title"></p>
+                </div>
+
+                <button
+                    type="button"
+                    id="close-ballot-button"
+                    aria-label="Close ballot"
+                >×</button>
+            </div>
+
+            <div id="ballot-message" role="status"></div>
+
+            <div id="ballot-positions"></div>
+
+            <div class="ballot-actions">
+                <button type="button" id="review-ballot-button">
+                    Review my selections
+                </button>
+            </div>
+
+            <section id="ballot-review" hidden>
+                <h3>Review your ballot</h3>
+                <div id="ballot-review-list"></div>
+
+                <p>
+                    Please check your selections carefully.
+                    Submitted votes cannot be changed.
+                </p>
+
+                <div class="ballot-actions">
+                    <button type="button" id="edit-ballot-button">
+                        Go back
+                    </button>
+
+                    <button type="button" id="submit-ballot-button">
+                        Confirm and submit vote
+                    </button>
+                </div>
+            </section>
+
+            <section id="ballot-success" hidden>
+                <h3>Vote successfully recorded!</h3>
+                <p>
+                    Your ballot has been submitted.
+                    Thank you for participating.
+                </p>
+                <button type="button" id="finish-ballot-button">
+                    Return to dashboard
+                </button>
+            </section>
+        </section>
+    </div>
+
+    <footer class="dashboard-footer">
+        <span>VOTARA</span>
+        <p>Your voice. Your vote. Your choice.</p>
+    </footer>
+
+    <script type="module" src="./js/dashboard.js"></script>
+</body>
+</html>

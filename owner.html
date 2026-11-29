@@ -1,0 +1,384 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#101c2c">
+    <meta name="description" content="VOTARA platform administration and management.">
+    <title>VOTARA | Platform Administration</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/owner.css">
+</head>
+
+<body class="owner-body">
+<div class="owner-layout">
+
+    <aside class="owner-sidebar">
+        <div class="owner-brand-wrap">
+            <a href="./index.html" class="owner-logo">VOTARA<span>.</span></a>
+            <span class="owner-brand-caption">ELECTION MANAGEMENT</span>
+        </div>
+
+        <div class="owner-workspace">
+            <span class="owner-sidebar-label">PLATFORM WORKSPACE</span>
+            <div class="owner-workspace-card">
+                <span class="owner-workspace-icon">V</span>
+                <span>
+                    <strong>VOTARA Platform</strong>
+                    <small>Owner workspace</small>
+                </span>
+                <span class="owner-workspace-dot"></span>
+            </div>
+        </div>
+
+        <nav class="owner-nav" aria-label="Platform navigation">
+            <span class="owner-sidebar-label">MANAGEMENT</span>
+
+            <a href="#overview" class="owner-nav-link active" data-section="overview">
+                <span class="owner-nav-icon">⌂</span>
+                <span>Overview</span>
+            </a>
+
+            <a href="#organisations" class="owner-nav-link" data-section="organisations">
+                <span class="owner-nav-icon">▦</span>
+                <span>Organisations</span>
+            </a>
+
+            <a href="#administrators" class="owner-nav-link" data-section="administrators">
+                <span class="owner-nav-icon">♙</span>
+                <span>Administrators</span>
+            </a>
+
+            <a href="#settings" class="owner-nav-link" data-section="settings">
+                <span class="owner-nav-icon">⚙</span>
+                <span>Platform settings</span>
+            </a>
+        </nav>
+
+        <div class="owner-sidebar-footer">
+            <div class="owner-profile">
+                <div class="owner-avatar">PO</div>
+                <div class="owner-profile-copy">
+                    <strong>Platform Owner</strong>
+                    <small>Full platform access</small>
+                </div>
+            </div>
+
+            <button id="owner-signout" class="owner-signout" type="button">
+                <span>↪</span>
+                Sign out
+            </button>
+        </div>
+    </aside>
+
+    <main class="owner-main">
+        <header class="owner-topbar">
+            <div class="owner-topbar-heading">
+                <span class="owner-eyebrow">CONTROL CENTRE</span>
+                <h1>Platform overview</h1>
+                <p>Monitor and manage your VOTARA platform.</p>
+            </div>
+
+            <div class="owner-topbar-actions">
+                <span class="owner-access-indicator">
+                    <span class="owner-access-dot"></span>
+                    Owner access
+                </span>
+                <div class="owner-topbar-avatar" aria-label="Platform owner">PO</div>
+            </div>
+        </header>
+
+        <div class="owner-content">
+
+            <section id="overview" class="owner-welcome">
+                <div class="owner-welcome-copy">
+                    <span class="owner-welcome-label">YOUR PLATFORM, AT A GLANCE</span>
+                    <h2>Welcome to VOTARA.</h2>
+                    <p>
+                        Your central space for managing organisations, assigning
+                        administrators and maintaining platform-wide settings.
+                    </p>
+                </div>
+                <div class="owner-welcome-mark" aria-hidden="true">
+                    <span>V</span>
+                    <i></i>
+                    <i></i>
+                    <i></i>
+                </div>
+            </section>
+
+            <section class="owner-stats" aria-label="Platform statistics">
+                <article class="owner-stat-card">
+                    <div class="owner-stat-top">
+                        <span class="owner-stat-icon organisation-icon">▦</span>
+                        <span class="owner-stat-caption">WORKSPACES</span>
+                    </div>
+                    <strong id="organisation-count">--</strong>
+                    <span class="owner-stat-label">Total organisations</span>
+                    <span class="owner-stat-footnote">Registered on VOTARA</span>
+                </article>
+
+                <article class="owner-stat-card">
+                    <div class="owner-stat-top">
+                        <span class="owner-stat-icon administrator-icon">♙</span>
+                        <span class="owner-stat-caption">ACCESS CONTROL</span>
+                    </div>
+                    <strong id="administrator-count">--</strong>
+                    <span class="owner-stat-label">Platform administrators</span>
+                    <span class="owner-stat-footnote">Assigned organisation access</span>
+                </article>
+
+                <article class="owner-stat-card owner-stat-info">
+                    <div class="owner-stat-top">
+                        <span class="owner-stat-icon security-icon">◇</span>
+                        <span class="owner-stat-caption">PLATFORM STATUS</span>
+                    </div>
+                    <strong class="owner-stat-status">Protected</strong>
+                    <span class="owner-stat-label">Owner workspace</span>
+                    <span class="owner-stat-footnote">
+                        <span class="owner-access-dot"></span>
+                        Authenticated session
+                    </span>
+                </article>
+            </section>
+
+            <section id="organisations" class="owner-section">
+                <div class="owner-section-heading">
+                    <div>
+                        <span class="owner-eyebrow">WORKSPACE MANAGEMENT</span>
+                        <h2>Organisations</h2>
+                        <p>Manage the organisations operating on VOTARA.</p>
+                    </div>
+
+                    <button id="add-organisation-button" class="owner-button owner-button-primary" type="button">
+                        <span class="owner-button-symbol">+</span>
+                        Add organisation
+                    </button>
+                </div>
+
+                <div class="owner-panel">
+                    <div class="owner-panel-heading">
+                        <div>
+                            <h3>Organisation directory</h3>
+                            <p>Your registered workspaces appear here.</p>
+                        </div>
+                        <span class="owner-panel-tag">ALL WORKSPACES</span>
+                    </div>
+
+                    <div id="organisations-list" class="owner-list">
+                        <p class="owner-loading">Loading organisations...</p>
+                    </div>
+                </div>
+            </section>
+
+            <section id="administrators" class="owner-section">
+                <div class="owner-section-heading">
+                    <div>
+                        <span class="owner-eyebrow">ACCESS MANAGEMENT</span>
+                        <h2>Administrators</h2>
+                        <p>Control who can manage each organisation.</p>
+                    </div>
+                </div>
+
+                <div class="owner-panel owner-invitation-panel">
+                    <div class="owner-panel-heading">
+                        <div>
+                            <h3>Invite an administrator</h3>
+                            <p>Assign administrative access to an organisation.</p>
+                        </div>
+                        <span class="owner-panel-icon">✉</span>
+                    </div>
+
+                    <form id="admin-invitation-form" class="owner-invitation-form">
+                        <div class="owner-form-field">
+                            <label for="admin-invite-organisation">Organisation</label>
+                            <select id="admin-invite-organisation" required>
+                                <option value="">Select an organisation</option>
+                            </select>
+                        </div>
+
+                        <div class="owner-form-field">
+                            <label for="admin-invite-email">Administrator email</label>
+                            <input
+                                type="email"
+                                id="admin-invite-email"
+                                placeholder="admin@example.com"
+                                autocomplete="email"
+                                required
+                            >
+                        </div>
+
+                        <div class="owner-invitation-submit">
+                            <button type="submit" id="send-admin-invitation" class="owner-button owner-button-primary">
+                                Send invitation
+                                <span>→</span>
+                            </button>
+                        </div>
+
+                        <p id="admin-invitation-message" class="owner-message" role="status"></p>
+                    </form>
+                </div>
+
+                <div class="owner-directory-section">
+                    <div class="owner-section-heading owner-directory-heading">
+                        <div>
+                            <span class="owner-eyebrow">CURRENT ACCESS</span>
+                            <h3>Administrator directory</h3>
+                            <p>Review administrator assignments across organisations.</p>
+                        </div>
+
+                        <button type="button" id="refresh-administrators" class="owner-button owner-button-secondary">
+                            <span>↻</span>
+                            Refresh
+                        </button>
+                    </div>
+
+                    <div id="administrators-content" class="owner-panel owner-table-panel">
+                        <p class="owner-loading">Loading administrators...</p>
+                    </div>
+                </div>
+            </section>
+
+            <section id="settings" class="owner-section">
+                <div class="owner-section-heading">
+                    <div>
+                        <span class="owner-eyebrow">PLATFORM CONFIGURATION</span>
+                        <h2>Platform settings</h2>
+                        <p>Manage general platform information and configuration.</p>
+                    </div>
+                </div>
+
+                <div id="platform-settings-content" class="owner-settings-container">
+                    <div class="owner-settings-grid">
+                        <article class="owner-panel owner-settings-card">
+                            <div class="owner-settings-card-heading">
+                                <span class="owner-settings-icon">✧</span>
+                                <div>
+                                    <h3>Platform identity</h3>
+                                    <p>General information about your platform.</p>
+                                </div>
+                            </div>
+
+                            <div class="owner-form-field">
+                                <label for="platform-name">Platform name</label>
+                                <input id="platform-name" type="text" value="VOTARA">
+                            </div>
+
+                            <div class="owner-form-field">
+                                <label for="platform-support-email">Support email</label>
+                                <input id="platform-support-email" type="email" placeholder="support@example.com">
+                            </div>
+                        </article>
+
+                        <article class="owner-panel owner-settings-card owner-security-card">
+                            <div class="owner-settings-card-heading">
+                                <span class="owner-settings-icon">◇</span>
+                                <div>
+                                    <h3>Access and security</h3>
+                                    <p>Administrative access is protected by authentication and role checks.</p>
+                                </div>
+                            </div>
+
+                            <div class="owner-security-note">
+                                <span class="owner-security-check">✓</span>
+                                <div>
+                                    <strong>Authenticated access</strong>
+                                    <p>Owner dashboard access is verified against your platform role.</p>
+                                </div>
+                            </div>
+
+                            <div class="owner-security-note">
+                                <span class="owner-security-check">✓</span>
+                                <div>
+                                    <strong>Role-based permissions</strong>
+                                    <p>Organisation administrators remain limited to their assigned workspaces.</p>
+                                </div>
+                            </div>
+                        </article>
+                    </div>
+
+                    <p id="platform-settings-message" class="owner-message" role="status"></p>
+                </div>
+            </section>
+
+            <footer class="owner-footer">
+                <span>VOTARA <strong>·</strong> Platform Administration</span>
+                <span>We Ride. We Connect. We Are Family.</span>
+            </footer>
+        </div>
+    </main>
+</div>
+
+<div id="organisation-modal" class="organisation-modal" hidden>
+    <div class="organisation-modal-backdrop"></div>
+
+    <div class="organisation-modal-content" role="dialog" aria-modal="true" aria-labelledby="organisation-modal-title">
+        <div class="organisation-modal-heading">
+            <div>
+                <span class="owner-eyebrow">NEW WORKSPACE</span>
+                <h2 id="organisation-modal-title">Add organisation</h2>
+                <p>Create a new organisation on the VOTARA platform.</p>
+            </div>
+
+            <button type="button" id="close-organisation-modal" class="owner-modal-close" aria-label="Close">
+                &times;
+            </button>
+        </div>
+
+        <form id="organisation-form">
+            <div class="owner-form-field">
+                <label for="organisation-name">Organisation name</label>
+                <input
+                    type="text"
+                    id="organisation-name"
+                    name="name"
+                    placeholder="e.g. Faculty of Health Sciences"
+                    required
+                >
+            </div>
+
+            <div class="owner-form-field">
+                <label for="organisation-slug">Organisation URL identifier</label>
+                <input
+                    type="text"
+                    id="organisation-slug"
+                    name="slug"
+                    placeholder="e.g. faculty-of-health-sciences"
+                    required
+                >
+                <small>Use lowercase letters, numbers and hyphens only.</small>
+            </div>
+
+            <div class="owner-form-field">
+                <label for="organisation-description">Description <span>(optional)</span></label>
+                <textarea
+                    id="organisation-description"
+                    name="description"
+                    rows="3"
+                    placeholder="A short description of this organisation"
+                ></textarea>
+            </div>
+
+            <p id="organisation-form-message" class="owner-message" role="status"></p>
+
+            <div class="organisation-form-actions">
+                <button type="button" id="cancel-organisation" class="owner-button owner-button-secondary">
+                    Cancel
+                </button>
+                <button type="submit" id="save-organisation" class="owner-button owner-button-primary">
+                    Create organisation
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script type="module" src="./js/owner.js"></script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+/* VOTARA admin responsive finishing layer */
+@media (max-width: 760px) {
+    .admin-main .section-page-heading,
+    .admin-section-header {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .admin-main .section-page-heading .primary-button {
+        width: 100%;
+    }
+
+    #voter-statistics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    #candidate-form {
+        grid-template-columns: 1fr;
+    }
+
+    #candidate-form .admin-form-group,
+    #candidate-form button,
+    #candidate-form #candidate-form-message {
+        grid-column: 1;
+    }
+
+    .admin-panel table {
+        min-width: 650px;
+    }
+
+    .settings-row {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 7px;
+    }
+
+    .settings-row strong {
+        text-align: left;
+    }
+}
+
+@media (max-width: 420px) {
+    #voter-statistics {
+        grid-template-columns: 1fr;
+    }
+
+    .admin-card {
+        padding: 17px !important;
+    }
+
+    #candidate-list .admin-election-card {
+        padding: 16px !important;
+    }
+}

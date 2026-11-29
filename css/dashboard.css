@@ -1,0 +1,1033 @@
+
+/* =========================================================
+   VOTARA STUDENT DASHBOARD
+   Hybrid theme | Navy + Light workspace | Violet accent
+   ========================================================= */
+
+/* ---------- PAGE FOUNDATION ---------- */
+
+.dashboard-body {
+    min-height: 100vh;
+    background: #f5f6fa;
+    color: #20243a;
+    display: flex;
+    flex-direction: column;
+}
+
+.dashboard-body main {
+    flex: 1;
+}
+
+.dashboard-navbar {
+    background: #11172b;
+    color: #fff;
+    padding: 17px 7%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 76px;
+    box-shadow: 0 4px 20px rgba(13, 19, 39, 0.12);
+}
+
+.dashboard-navbar .logo {
+    color: #fff;
+    font-size: 1.4rem;
+}
+
+.dashboard-navbar .logo span {
+    color: #a78bfa;
+}
+
+.dashboard-nav-right {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+}
+
+.student-nav-label {
+    color: #aab0c4;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+}
+
+.logout-button {
+    border: 1px solid #454d68;
+    color: #e8e9f1;
+    background: transparent;
+    padding: 10px 18px;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 700;
+    transition: 0.2s ease;
+}
+
+.logout-button:hover {
+    background: #292f49;
+    border-color: #a78bfa;
+    color: #fff;
+}
+
+.dashboard-container {
+    width: min(1120px, 88%);
+    margin: 48px auto 65px;
+}
+
+/* ---------- WELCOME PANEL ---------- */
+
+.dashboard-welcome {
+    position: relative;
+    background:
+        radial-gradient(circle at 85% 15%, rgba(167, 139, 250, 0.22), transparent 32%),
+        linear-gradient(115deg, #171d38 0%, #292451 55%, #433477 100%);
+    color: #fff;
+    padding: 46px;
+    border-radius: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 25px;
+    overflow: hidden;
+    box-shadow: 0 18px 45px rgba(42, 34, 83, 0.16);
+}
+
+.dashboard-welcome::after {
+    content: "";
+    position: absolute;
+    width: 260px;
+    height: 260px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 50%;
+    right: 75px;
+    top: -155px;
+    pointer-events: none;
+}
+
+.dashboard-eyebrow {
+    color: #9d91e9;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    margin: 0 0 13px;
+}
+
+.dashboard-welcome h1 {
+    font-size: clamp(28px, 4vw, 39px);
+    line-height: 1.2;
+    margin: 0 0 12px;
+    color: #fff;
+}
+
+.dashboard-welcome p:last-child {
+    color: #c7c8dc;
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.welcome-mark {
+    position: relative;
+    z-index: 1;
+    flex-shrink: 0;
+    width: 94px;
+    height: 94px;
+    border: 1px solid rgba(196, 181, 253, 0.65);
+    background: rgba(167, 139, 250, 0.12);
+    border-radius: 26px;
+    display: grid;
+    place-items: center;
+    font-family: 'Manrope', sans-serif;
+    font-size: 49px;
+    font-weight: 900;
+    color: #d8ccff;
+    transform: rotate(7deg);
+    box-shadow: 0 10px 35px rgba(0, 0, 0, 0.12);
+}
+
+/* ---------- ELECTION SECTION ---------- */
+
+.dashboard-section {
+    margin-top: 52px;
+}
+
+.section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: 25px;
+}
+
+.section-heading .dashboard-eyebrow {
+    color: #8876d9;
+}
+
+.section-heading h2 {
+    font-size: 27px;
+    color: #20243a;
+    margin: 0 0 8px;
+}
+
+.section-heading p:last-child {
+    color: #85899b;
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.election-count {
+    background: #eeeafd;
+    color: #684bc1;
+    padding: 9px 15px;
+    border: 1px solid #e1dafc;
+    border-radius: 30px;
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+/* ---------- DASHBOARD MESSAGES ---------- */
+
+.dashboard-message {
+    color: #777d91;
+    margin: 16px 0;
+    padding: 15px 17px;
+    font-size: 13px;
+    line-height: 1.6;
+    border-radius: 10px;
+}
+
+.dashboard-message:empty {
+    display: none;
+}
+
+.dashboard-message.error {
+    color: #b4233c;
+    background: #fff0f2;
+    border: 1px solid #ffd9df;
+}
+
+/* ---------- ELECTION CARDS ---------- */
+
+.student-elections-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(285px, 1fr));
+    gap: 22px;
+}
+
+.student-election-card {
+    background: #fff;
+    border: 1px solid #e9e8f1;
+    border-radius: 16px;
+    padding: 25px;
+    box-shadow: 0 5px 22px rgba(29, 28, 59, 0.035);
+    transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+}
+
+.student-election-card:hover {
+    transform: translateY(-4px);
+    border-color: #d8cef9;
+    box-shadow: 0 15px 32px rgba(48, 39, 91, 0.09);
+}
+
+.student-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 21px;
+}
+
+.card-category {
+    color: #9698aa;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+}
+
+.student-status {
+    padding: 6px 11px;
+    border-radius: 30px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.2px;
+    background: #f0f0f5;
+    color: #666b7e;
+    text-transform: capitalize;
+}
+
+.status-registration_open {
+    background: #e8f8ef;
+    color: #218252;
+}
+
+.status-voting_open {
+    background: #eeeaff;
+    color: #684bc1;
+}
+
+.status-collating {
+    background: #fff5df;
+    color: #9a6a16;
+}
+
+.status-published {
+    background: #e5f1ff;
+    color: #2863a9;
+}
+
+.student-election-card h3 {
+    font-size: 21px;
+    line-height: 1.35;
+    color: #25283e;
+    margin: 0 0 10px;
+}
+
+.student-election-description {
+    color: #82879a;
+    font-size: 13px;
+    line-height: 1.7;
+    min-height: 45px;
+    margin: 0;
+}
+
+.student-election-dates {
+    border-top: 1px solid #f0eff5;
+    border-bottom: 1px solid #f0eff5;
+    margin: 22px 0 18px;
+    padding: 17px 0;
+    display: grid;
+    gap: 15px;
+}
+
+.date-item {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.date-item span {
+    color: #989bad;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.date-item strong {
+    color: #45495e;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.student-card-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    color: #7456d2;
+    font-size: 12px;
+    font-weight: 800;
+}
+
+/* ---------- BALLOT MODAL ---------- */
+
+.ballot-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 22px;
+}
+
+.ballot-modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(12, 16, 34, 0.76);
+    backdrop-filter: blur(7px);
+}
+
+.ballot-panel {
+    position: relative;
+    z-index: 1;
+    background: #fff;
+    width: min(720px, 100%);
+    max-height: 90vh;
+    overflow-y: auto;
+    border-radius: 19px;
+    padding: 32px;
+    box-shadow: 0 25px 90px rgba(0, 0, 0, 0.28);
+    animation: ballotAppear 0.22s ease-out;
+}
+
+@keyframes ballotAppear {
+    from {
+        opacity: 0;
+        transform: translateY(15px) scale(0.985);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.ballot-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 20px;
+    padding-bottom: 22px;
+    border-bottom: 1px solid #eeedf4;
+    margin-bottom: 22px;
+}
+
+.ballot-header .dashboard-eyebrow {
+    color: #8065d7;
+}
+
+.ballot-header h2 {
+    color: #24263c;
+    font-size: 25px;
+    margin: 0 0 7px;
+}
+
+.ballot-header p:last-child {
+    color: #85899b;
+    font-size: 13px;
+    margin: 0;
+}
+
+#close-ballot-button {
+    width: 36px;
+    height: 36px;
+    border: 1px solid #e8e7ef;
+    background: #f7f6fb;
+    color: #5b5d70;
+    border-radius: 10px;
+    font-size: 23px;
+    line-height: 1;
+    flex-shrink: 0;
+    transition: 0.2s ease;
+}
+
+#close-ballot-button:hover {
+    background: #eeeafd;
+    color: #684bc1;
+}
+
+#ballot-message {
+    color: #6f7185;
+    font-size: 13px;
+    line-height: 1.6;
+    margin-bottom: 18px;
+}
+
+#ballot-message:empty {
+    display: none;
+}
+
+#ballot-message.error {
+    color: #b4233c;
+    background: #fff0f2;
+    padding: 12px;
+    border-radius: 9px;
+}
+
+#ballot-positions {
+    display: grid;
+    gap: 20px;
+}
+
+/* Position and candidate content generated by JavaScript */
+#ballot-positions > div {
+    min-width: 0;
+}
+
+#ballot-positions h3 {
+    color: #292b43;
+    font-size: 17px;
+    margin: 0 0 13px;
+}
+
+#ballot-positions label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 13px 15px;
+    margin-bottom: 9px;
+    border: 1px solid #e9e7f1;
+    border-radius: 11px;
+    background: #fff;
+    color: #45485d;
+    font-size: 13px;
+    cursor: pointer;
+    transition: 0.18s ease;
+}
+
+#ballot-positions label:hover {
+    border-color: #b9a9f2;
+    background: #faf9ff;
+}
+
+#ballot-positions input[type="radio"] {
+    accent-color: #7956d8;
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+}
+
+/* ---------- BALLOT ACTIONS ---------- */
+
+.ballot-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 11px;
+    margin-top: 25px;
+}
+
+.ballot-actions button,
+#ballot-success button {
+    border: none;
+    background: #7655d4;
+    color: #fff;
+    padding: 12px 20px;
+    border-radius: 9px;
+    font-size: 12px;
+    font-weight: 800;
+    transition: 0.2s ease;
+}
+
+.ballot-actions button:hover,
+#ballot-success button:hover {
+    background: #6040bd;
+    transform: translateY(-1px);
+}
+
+#edit-ballot-button {
+    background: #f0eef8;
+    color: #6551a8;
+}
+
+#edit-ballot-button:hover {
+    background: #e6e1f6;
+}
+
+#submit-ballot-button {
+    background: #6244c3;
+}
+
+/* ---------- BALLOT REVIEW ---------- */
+
+#ballot-review {
+    border-top: 1px solid #eeedf4;
+    margin-top: 25px;
+    padding-top: 23px;
+}
+
+#ballot-review h3,
+#ballot-success h3 {
+    color: #292b43;
+    font-size: 20px;
+    margin: 0 0 16px;
+}
+
+#ballot-review-list {
+    display: grid;
+    gap: 10px;
+}
+
+#ballot-review-list > div {
+    padding: 14px;
+    background: #f8f7fc;
+    border: 1px solid #eeebf7;
+    border-radius: 10px;
+    color: #4c4d61;
+    font-size: 13px;
+}
+
+#ballot-review p {
+    color: #88899a;
+    font-size: 12px;
+    line-height: 1.7;
+    margin-top: 18px;
+}
+
+/* ---------- BALLOT SUCCESS ---------- */
+
+#ballot-success {
+    text-align: center;
+    padding: 38px 15px 15px;
+}
+
+#ballot-success h3 {
+    color: #23845a;
+    margin-bottom: 10px;
+}
+
+#ballot-success p {
+    color: #85899b;
+    font-size: 13px;
+    line-height: 1.7;
+    margin-bottom: 22px;
+}
+
+/* ---------- FOOTER ---------- */
+
+.dashboard-footer {
+    text-align: center;
+    padding: 27px 20px;
+    color: #9698a9;
+    font-size: 12px;
+    border-top: 1px solid #eaeaf0;
+    background: #fff;
+}
+
+.dashboard-footer span {
+    font-family: 'Manrope', sans-serif;
+    font-weight: 900;
+    letter-spacing: 2px;
+    color: #393052;
+}
+
+.dashboard-footer p {
+    margin: 7px 0 0;
+}
+
+/* ---------- RESPONSIVE DESIGN ---------- */
+
+@media (max-width: 768px) {
+    .dashboard-container {
+        width: 91%;
+        margin: 32px auto 45px;
+    }
+
+    .dashboard-welcome {
+        padding: 32px;
+    }
+
+    .dashboard-section {
+        margin-top: 40px;
+    }
+
+    .ballot-panel {
+        padding: 25px;
+    }
+}
+
+@media (max-width: 600px) {
+    .dashboard-container {
+        width: 92%;
+        margin: 27px auto 40px;
+    }
+
+    .dashboard-navbar {
+        padding: 15px 4%;
+        min-height: 66px;
+    }
+
+    .dashboard-navbar .logo {
+        font-size: 1.2rem;
+    }
+
+    .dashboard-nav-right {
+        gap: 10px;
+    }
+
+    .student-nav-label {
+        display: none;
+    }
+
+    .logout-button {
+        padding: 9px 13px;
+        font-size: 12px;
+    }
+
+    .dashboard-welcome {
+        padding: 27px 23px;
+        border-radius: 16px;
+    }
+
+    .dashboard-welcome h1 {
+        font-size: 27px;
+    }
+
+    .dashboard-welcome p:last-child {
+        font-size: 12px;
+    }
+
+    .welcome-mark {
+        width: 58px;
+        height: 58px;
+        border-radius: 17px;
+        font-size: 30px;
+    }
+
+   .section-heading {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 14px;
+    }
+
+    .section-heading h2 {
+        font-size: 24px;
+    }
+
+    .student-elections-grid {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
+
+    .student-election-card {
+        padding: 21px;
+    }
+
+    .ballot-modal {
+        padding: 10px;
+        align-items: flex-end;
+    }
+
+    .ballot-panel {
+        width: 100%;
+        max-height: 94vh;
+        padding: 22px 18px;
+        border-radius: 18px 18px 12px 12px;
+    }
+
+    .ballot-header h2 {
+        font-size: 21px;
+    }
+
+    .ballot-actions {
+        flex-direction: column;
+    }
+
+    .ballot-actions button {
+        width: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+/* VOTARA SVG HOURGLASS */
+
+.countdown-icon {
+    width: 48px;
+    height: 48px;
+    flex: 0 0 48px;
+    display: grid;
+    place-items: center;
+    border-radius: 14px;
+    background: #e6defd;
+    color: #6546bd;
+}
+
+.countdown-icon svg {
+    display: block;
+    animation: hourglassTurn 4s ease-in-out infinite;
+    transform-origin: center;
+}
+
+@keyframes hourglassTurn {
+    0%, 40% {
+        transform: rotate(0deg);
+    }
+    50%, 90% {
+        transform: rotate(180deg);
+    }
+    100% {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .countdown-icon svg,
+    .phase-collating .phase-panel-icon {
+        animation: none;
+    }
+}
+
+
+/* =========================================
+   VOTARA ELECTION COUNTDOWN EXPERIENCE
+   ========================================= */
+
+.election-countdown {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin: 20px 0;
+    padding: 18px;
+    border: 1px solid #e7e0fb;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #f8f6ff, #f0edfc);
+}
+
+.countdown-icon {
+    width: 48px;
+    height: 48px;
+    flex: 0 0 48px;
+    display: grid;
+    place-items: center;
+    border-radius: 14px;
+    background: #e6defd;
+    color: #6546bd;
+}
+
+.countdown-icon svg {
+    display: block;
+    animation: hourglassTurn 4s ease-in-out infinite;
+    transform-origin: center;
+}
+
+@keyframes hourglassTurn {
+    0%, 40% {
+        transform: rotate(0deg);
+    }
+    50%, 90% {
+        transform: rotate(180deg);
+    }
+    100% {
+        transform: rotate(360deg);
+    }
+}
+
+.countdown-details {
+    min-width: 0;
+    display: grid;
+    gap: 5px;
+}
+
+.countdown-message {
+    color: #746a94;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.countdown-timer {
+    color: #33245e;
+    font-size: clamp(18px, 3vw, 23px);
+    font-weight: 900;
+    letter-spacing: 1px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* =========================================
+   ELECTION PHASE PANELS
+   ========================================= */
+
+.election-phase-panel {
+    display: flex;
+    align-items: flex-start;
+    gap: 13px;
+    margin: 17px 0;
+    padding: 15px;
+    border: 1px solid #e9e7f1;
+    border-radius: 12px;
+    background: #faf9fd;
+}
+
+.phase-panel-icon {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    background: #eeeafd;
+    color: #684bc1;
+    font-size: 17px;
+    font-weight: 900;
+}
+
+.phase-panel-content {
+    min-width: 0;
+}
+
+.phase-panel-content strong {
+    display: block;
+    margin-bottom: 5px;
+    color: #34304b;
+    font-size: 12px;
+}
+
+.phase-panel-content p {
+    margin: 0;
+    color: #858399;
+    font-size: 11px;
+    line-height: 1.65;
+}
+
+/* Collating */
+
+.phase-collating {
+    background: #fffaf0;
+    border-color: #f2e4c4;
+}
+
+.phase-collating .phase-panel-icon {
+    color: #9a6a16;
+    background: #fff0cc;
+    animation: collatingPulse 1.8s ease-in-out infinite;
+}
+
+.phase-collating .phase-panel-content strong {
+    color: #805915;
+}
+
+@keyframes collatingPulse {
+    0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: .65;
+        transform: scale(.94);
+    }
+}
+
+/* Published */
+
+.phase-published {
+    background: #f0faf5;
+    border-color: #d5eddf;
+}
+
+.phase-published .phase-panel-icon {
+    color: #218252;
+    background: #ddf4e7;
+}
+
+/* Voting open */
+
+.phase-voting_open {
+    background: #f5f2ff;
+    border-color: #e3dafb;
+}
+
+.phase-voting_open .phase-panel-icon {
+    color: #684bc1;
+}
+
+/* Cancelled */
+
+.phase-cancelled {
+    background: #fff2f2;
+    border-color: #f5dada;
+}
+
+.phase-cancelled .phase-panel-icon {
+    color: #b4233c;
+    background: #ffe1e4;
+}
+
+/* =========================================
+   VOTE RECORDED STATE
+   ========================================= */
+
+.participation-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #218252;
+}
+
+.open-ballot-button {
+    border: 0;
+    border-radius: 9px;
+    padding: 11px 15px;
+    background: #684bc1;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: .2s ease;
+}
+
+.open-ballot-button:hover {
+    background: #5035a2;
+    transform: translateY(-1px);
+}
+
+.open-ballot-button:focus-visible,
+.logout-button:focus-visible,
+.ballot-actions button:focus-visible {
+    outline: 3px solid #b9a9f2;
+    outline-offset: 3px;
+}
+
+/* Ballot success message */
+
+.ballot-message.success {
+    padding: 12px 14px;
+    color: #218252;
+    background: #effaf3;
+    border: 1px solid #d5eddf;
+    border-radius: 10px;
+}
+
+#ballot-success {
+    border: 1px solid #d5eddf;
+    border-radius: 16px;
+    background: #f4fbf6;
+}
+
+#ballot-success::before {
+    content: "✓";
+    display: grid;
+    place-items: center;
+    width: 62px;
+    height: 62px;
+    margin: 0 auto 18px;
+    border-radius: 50%;
+    background: #ddf4e7;
+    color: #218252;
+    font-size: 30px;
+    font-weight: 900;
+}
+
+.ballot-actions button:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* =========================================
+   RESPONSIVE
+   ========================================= */
+
+@media (max-width: 600px) {
+    .election-countdown {
+        padding: 14px;
+        gap: 12px;
+    }
+
+    .countdown-icon {
+        width: 42px;
+        height: 42px;
+        flex-basis: 42px;
+    }
+
+    .election-phase-panel {
+        padding: 13px;
+    }
+}
+
+/* Accessibility */
+
+@media (prefers-reduced-motion: reduce) {
+    .countdown-icon svg,
+    .phase-collating .phase-panel-icon {
+        animation: none;
+    }
+}

@@ -1,0 +1,347 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Accept Administrator Invitation | Votara</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: #f4f6fa;
+      color: #17243a;
+      font-family: "DM Sans", sans-serif;
+    }
+
+    .invite-card {
+      width: 100%;
+      max-width: 460px;
+      padding: 42px;
+      background: #fff;
+      border: 1px solid #e7eaf0;
+      border-radius: 16px;
+      box-shadow: 0 18px 55px rgba(20, 35, 60, 0.08);
+    }
+
+    .brand {
+      margin-bottom: 34px;
+      color: #17243a;
+      font-family: "Manrope", sans-serif;
+      font-size: 25px;
+      font-weight: 800;
+      letter-spacing: -1px;
+    }
+
+    .brand span {
+      color: #c49a48;
+    }
+
+    .eyebrow {
+      margin-bottom: 10px;
+      color: #b18a3f;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin-bottom: 12px;
+      font-family: "Manrope", sans-serif;
+      font-size: 27px;
+      line-height: 1.25;
+      letter-spacing: -0.8px;
+    }
+
+    .description {
+      margin-bottom: 28px;
+      color: #687386;
+      font-size: 14px;
+      line-height: 1.7;
+    }
+
+    .form-field {
+      margin-bottom: 19px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 8px;
+      color: #27354b;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    input {
+      width: 100%;
+      padding: 13px 14px;
+      border: 1px solid #dce1e9;
+      border-radius: 8px;
+      outline: none;
+      color: #17243a;
+      font: inherit;
+      font-size: 14px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    input:focus {
+      border-color: #b18a3f;
+      box-shadow: 0 0 0 3px rgba(177, 138, 63, 0.12);
+    }
+
+    button {
+      width: 100%;
+      margin-top: 7px;
+      padding: 14px;
+      border: none;
+      border-radius: 8px;
+      background: #17243a;
+      color: #fff;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    button:hover {
+      background: #263b5b;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    #status-message {
+      margin-top: 18px;
+      font-size: 13px;
+      line-height: 1.6;
+      text-align: center;
+    }
+
+    .error {
+      color: #c0392b;
+    }
+
+    .success {
+      color: #218653;
+    }
+
+    .muted {
+      color: #687386;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    @media (max-width: 480px) {
+      .invite-card {
+        padding: 30px 23px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="invite-card">
+    <div class="brand">VOT<span>ARA</span></div>
+
+    <div id="loading-section">
+      <p class="eyebrow">Administrator access</p>
+      <h1>Verifying your invitation</h1>
+      <p class="description">
+        Please wait while we securely verify your invitation link.
+      </p>
+    </div>
+
+    <section id="password-section" class="hidden">
+      <p class="eyebrow">Administrator access</p>
+      <h1>Set your password</h1>
+      <p class="description">
+        Your invitation has been verified. Create a password to complete
+        your administrator account setup.
+      </p>
+
+      <form id="password-form">
+        <div class="form-field">
+          <label for="password">New password</label>
+          <input
+            type="password"
+            id="password"
+            placeholder="At least 8 characters"
+            minlength="8"
+            autocomplete="new-password"
+            required
+          >
+        </div>
+
+        <div class="form-field">
+          <label for="confirm-password">Confirm password</label>
+          <input
+            type="password"
+            id="confirm-password"
+            placeholder="Enter your password again"
+            minlength="8"
+            autocomplete="new-password"
+            required
+          >
+        </div>
+
+        <button type="submit" id="submit-button">
+          Complete account setup
+        </button>
+      </form>
+    </section>
+
+    <p id="status-message" class="muted" role="status">
+      Verifying invitation...
+    </p>
+  </main>
+
+  <script type="module">
+    import { supabase } from "./js/supabase.js";
+
+    const loadingSection = document.getElementById("loading-section");
+    const passwordSection = document.getElementById("password-section");
+    const passwordForm = document.getElementById("password-form");
+    const passwordInput = document.getElementById("password");
+    const confirmPasswordInput = document.getElementById("confirm-password");
+    const submitButton = document.getElementById("submit-button");
+    const statusMessage = document.getElementById("status-message");
+
+    function showStatus(message, type = "muted") {
+      statusMessage.textContent = message;
+      statusMessage.className = type;
+    }
+
+    function showPasswordForm() {
+      loadingSection.classList.add("hidden");
+      passwordSection.classList.remove("hidden");
+      showStatus("Invitation verified. You can now set your password.", "success");
+    }
+
+    async function verifyInvitation() {
+      try {
+        const url = new URL(window.location.href);
+        const tokenHash = url.searchParams.get("token_hash");
+        const tokenType = url.searchParams.get("type");
+
+        // Support invitation links that provide a token hash directly.
+        if (tokenHash && tokenType === "invite") {
+          const { error } = await supabase.auth.verifyOtp({
+            token_hash: tokenHash,
+            type: "invite"
+          });
+
+          if (error) {
+            throw error;
+          }
+
+          window.history.replaceState({}, document.title, url.pathname);
+        }
+
+        // The default Supabase email link redirects with a session in the URL
+        // fragment. Supabase JS detects it and establishes the session.
+        const { data, error } = await supabase.auth.getSession();
+
+        if (error) {
+          throw error;
+        }
+
+        if (!data.session) {
+          throw new Error(
+            "This invitation link is invalid, expired, or has already been used. Please request a new invitation."
+          );
+        }
+
+        showPasswordForm();
+
+      } catch (error) {
+        console.error("Invitation verification error:", error);
+
+        loadingSection.querySelector("h1").textContent =
+          "Invitation could not be verified";
+
+        loadingSection.querySelector(".description").textContent =
+          error.message || "Something went wrong while verifying your invitation.";
+
+        showStatus(
+          "Please contact the platform owner for a new invitation.",
+          "error"
+        );
+      }
+    }
+
+    passwordForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      const password = passwordInput.value;
+      const confirmPassword = confirmPasswordInput.value;
+
+      if (password.length < 8) {
+        showStatus("Your password must contain at least 8 characters.", "error");
+        return;
+      }
+
+      if (password !== confirmPassword) {
+        showStatus("The passwords do not match.", "error");
+        return;
+      }
+
+      submitButton.disabled = true;
+      submitButton.textContent = "Setting up your account...";
+      showStatus("Please wait while your password is saved.");
+
+      try {
+        const { error: updateError } = await supabase.auth.updateUser({
+          password
+        });
+
+        if (updateError) {
+          throw updateError;
+        }
+
+        showStatus(
+          "Your administrator account is ready. Redirecting to login...",
+          "success"
+        );
+
+        await supabase.auth.signOut();
+
+        setTimeout(() => {
+          window.location.href = "admin-login.html";
+        }, 1500);
+
+      } catch (error) {
+        console.error("Password setup error:", error);
+
+        showStatus(
+          error.message || "Your password could not be saved. Please try again.",
+          "error"
+        );
+
+        submitButton.disabled = false;
+        submitButton.textContent = "Complete account setup";
+      }
+    });
+
+    verifyInvitation();
+  </script>
+</body>
+</html>

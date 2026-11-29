@@ -1,0 +1,228 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#101c2c">
+
+    <title>VOTARA | Student Registration</title>
+
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/registration.css">
+</head>
+
+<body>
+    <main class="registration-layout">
+
+        <!-- LEFT BRAND PANEL -->
+        <aside class="registration-brand">
+
+            <a href="./index.html" class="brand-logo">
+                VOTARA<span>.</span>
+            </a>
+
+            <div class="brand-content">
+                <span class="brand-eyebrow">THE VOTARA PLATFORM</span>
+
+                <h1>
+                    Every voice<br>
+                    deserves a<br>
+                    <span>place.</span>
+                </h1>
+
+                <p>
+                    A more organised way to participate in the decisions
+                    that shape your institution.
+                </p>
+
+                <div class="brand-divider"></div>
+
+                <div class="brand-note">
+                    <span class="brand-note-number">01</span>
+                    <div>
+                        <strong>Your voice matters.</strong>
+                        <p>Take part. Make your choice. Be counted.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="brand-footer">
+                <span>VOTARA</span>
+                <span>YOUR VOICE. YOUR CHOICE.</span>
+            </div>
+
+        </aside>
+
+
+        <!-- RIGHT REGISTRATION AREA -->
+        <section class="registration-main">
+
+            <header class="registration-topbar">
+                <a href="./index.html" class="mobile-logo">
+                    VOTARA<span>.</span>
+                </a>
+
+                <p>Already have an account?
+                    <a href="./login.html">Sign in</a>
+                </p>
+            </header>
+
+
+            <div class="registration-content">
+
+                <div class="form-heading">
+                    <span class="form-eyebrow">VOTER ACCESS</span>
+
+                    <h2>Create your account</h2>
+
+                    <p>
+                        Register your details to participate in your
+                        institution's election.
+                    </p>
+                </div>
+
+
+                <form id="registration-form">
+
+                    <div class="form-section-label">
+                        <span>PERSONAL INFORMATION</span>
+                        <div></div>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="full-name">Full name</label>
+                        <input
+                            type="text"
+                            id="full-name"
+                            name="full_name"
+                            placeholder="Enter your full name"
+                            autocomplete="name"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-field">
+                        <label for="email">Email address</label>
+                        <input
+                            type="email"
+                            id="email"
+                            name="email"
+                            placeholder="you@example.com"
+                            autocomplete="email"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-field">
+                        <label for="phone">Phone number</label>
+                        <input
+                            type="tel"
+                            id="phone"
+                            name="phone_number"
+                            placeholder="Enter your phone number"
+                            autocomplete="tel"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-section-label academic-label">
+                        <span>ACADEMIC INFORMATION</span>
+                        <div></div>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="department">Department</label>
+                        <input
+                            type="text"
+                            id="department"
+                            name="department"
+                            placeholder="Enter your department"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-field">
+                        <label for="matric">Matric number</label>
+                        <input
+                            type="text"
+                            id="matric"
+                            name="matric_number"
+                            placeholder="Enter your matric number"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-section-label academic-label">
+                        <span>ACCOUNT SECURITY</span>
+                        <div></div>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="password">Create password</label>
+                        <input
+                            type="password"
+                            id="password"
+                            name="password"
+                            placeholder="At least 10 characters"
+                            minlength="10"
+                            autocomplete="new-password"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-field">
+                        <label for="confirm-password">Confirm password</label>
+                        <input
+                            type="password"
+                            id="confirm-password"
+                            name="confirm_password"
+                            placeholder="Enter your password again"
+                            minlength="10"
+                            autocomplete="new-password"
+                            required
+                        >
+                    </div>
+
+                    <button type="submit" class="register-button">
+                        <span>Create account</span>
+
+                        <svg
+                            width="18"
+                            height="18"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <path d="M5 12h14"></path>
+                            <path d="m12 5 7 7-7 7"></path>
+                        </svg>
+                    </button>
+
+                    <p id="registration-message" role="status"></p>
+
+                </form>
+
+                <p class="registration-terms">
+                    Your information will be used for election
+                    registration and verification.
+                </p>
+
+            </div>
+
+            <footer class="registration-bottom">
+                <span>© 2026 VOTARA</span>
+                <span>Transparent elections. Trusted voices.</span>
+            </footer>
+
+        </section>
+
+    </main>
+
+    <script type="module" src="./js/registration.js"></script>
+</body>
+</html>

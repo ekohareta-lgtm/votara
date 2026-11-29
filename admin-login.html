@@ -1,0 +1,56 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#101c2c">
+    <title>VOTARA | Administrator Access</title>
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/registration.css">
+</head>
+<body>
+    <main class="registration-container">
+        <header class="registration-header">
+            <a href="./index.html" class="logo">VOTARA</a>
+            <p>Election management portal</p>
+        </header>
+
+        <section class="registration-card">
+            <h1>Administrator sign in</h1>
+            <p>Sign in to manage your organisation's elections.</p>
+
+            <form id="admin-login-form">
+                <label for="admin-email">Email address</label>
+                <input
+                    type="email"
+                    id="admin-email"
+                    name="email"
+                    autocomplete="username"
+                    placeholder="Enter your administrator email"
+                    required
+                >
+
+                <label for="admin-password">Password</label>
+                <input
+                    type="password"
+                    id="admin-password"
+                    name="password"
+                    autocomplete="current-password"
+                    placeholder="Enter your password"
+                    required
+                >
+
+                <button type="submit">Sign in</button>
+                <p id="admin-login-message" role="status"></p>
+            </form>
+
+            <p class="login-link">
+                Voter? <a href="./login.html">Go to voter login</a>
+            </p>
+        </section>
+    </main>
+
+    <script type="module" src="./js/admin-login.js"></script>
+</body>
+</html>
