@@ -1035,7 +1035,7 @@ function validateCandidatePhoto(file) {
 
 function candidatePhotoPath(file, electionId, candidateId) {
   const extension = ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" })[file.type];
-  return `${currentOrganisation}/${electionId}/${candidateId}.${extension}`;
+  return `${currentOrganisation}/${electionId}/${candidateId}-${crypto.randomUUID()}.${extension}`;
 }
 
 function candidatePhotoUrl(path) {
