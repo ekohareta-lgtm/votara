@@ -46,21 +46,11 @@ BEGIN
     DELETE FROM public.organisation_members
     WHERE id = p_membership_id;
 
-    INSERT INTO public.audit_logs (
-        organisation_id,
-        election_id,
-        actor_user_id,
-        action,
-        target_type,
-        target_id,
-        details
-    )
-    VALUES (
-        v_membership.organisation_id,
-        NULL,
-        auth.uid(),
+    PERFORM private.write_audit_log(
         'tenant_admin_access_removed',
         'organisation_member',
+        v_membership.organisation_id,
+        NULL,
         p_membership_id,
         jsonb_build_object(
             'removed_user_id', v_membership.user_id,
