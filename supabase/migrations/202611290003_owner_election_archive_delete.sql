@@ -229,3 +229,211 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.owner_manage_election(uuid, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.owner_manage_election(uuid, text) TO authenticated;
+
+
+-- Registration must remain closed for archived elections, including
+-- accounts that confirm their email after an election has been archived.
+CREATE OR REPLACE FUNCTION public.handle_new_voter_signup()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    election_uuid UUID;
+    voter_name TEXT;
+    voter_phone TEXT;
+    voter_department TEXT;
+    voter_matric TEXT;
+BEGIN
+    election_uuid :=
+        NULLIF(NEW.raw_user_meta_data ->> 'election_id', '')::UUID;
+
+    -- Platform owners and other non-voter accounts are not student registrations.
+    IF election_uuid IS NULL THEN
+        RETURN NEW;
+    END IF;
+
+    voter_name :=
+        NULLIF(pg_catalog.btrim(NEW.raw_user_meta_data ->> 'full_name'), '');
+    voter_phone :=
+        NULLIF(pg_catalog.btrim(NEW.raw_user_meta_data ->> 'phone_number'), '');
+    voter_department :=
+        NULLIF(pg_catalog.btrim(NEW.raw_user_meta_data ->> 'department'), '');
+    voter_matric :=
+        NULLIF(pg_catalog.btrim(NEW.raw_user_meta_data ->> 'matric_number'), '');
+
+    IF NEW.email IS NULL
+       OR voter_name IS NULL
+       OR voter_phone IS NULL
+       OR voter_department IS NULL
+       OR voter_matric IS NULL THEN
+        RAISE EXCEPTION 'Required voter registration details are missing';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1
+        FROM public.elections e
+        WHERE e.id = election_uuid
+          AND e.is_archived = false
+          AND e.status = 'registration_open'
+          AND (
+              e.registration_opens_at IS NULL
+              OR e.registration_opens_at <= pg_catalog.now()
+          )
+          AND (
+              e.registration_closes_at IS NULL
+              OR e.registration_closes_at > pg_catalog.now()
+          )
+    ) THEN
+        RAISE EXCEPTION 'Registration is not open for this election';
+    END IF;
+
+    INSERT INTO public.election_voters (
+        election_id, auth_user_id, full_name, email, phone_number,
+        department, matric_number, registration_status
+    )
+    VALUES (
+        election_uuid, NEW.id, voter_name, NEW.email, voter_phone,
+        voter_department, voter_matric, 'pending'
+    );
+
+    RETURN NEW;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.register_for_election(
+    p_election_id uuid,
+    p_full_name text,
+    p_phone_number text,
+    p_department text,
+    p_matric_number text
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_user_id UUID;
+    v_email TEXT;
+    v_confirmed_at TIMESTAMPTZ;
+    v_existing_id UUID;
+    v_new_id UUID;
+BEGIN
+    v_user_id := auth.uid();
+
+    IF v_user_id IS NULL THEN
+        RAISE EXCEPTION 'You must log in before registering for an election';
+    END IF;
+
+    SELECT u.email, u.email_confirmed_at
+    INTO v_email, v_confirmed_at
+    FROM auth.users AS u
+    WHERE u.id = v_user_id;
+
+    IF NOT FOUND OR v_confirmed_at IS NULL THEN
+        RAISE EXCEPTION 'Please verify your email before registering';
+    END IF;
+
+    IF NULLIF(pg_catalog.btrim(p_full_name), '') IS NULL
+       OR NULLIF(pg_catalog.btrim(p_phone_number), '') IS NULL
+       OR NULLIF(pg_catalog.btrim(p_department), '') IS NULL
+       OR NULLIF(pg_catalog.btrim(p_matric_number), '') IS NULL THEN
+        RAISE EXCEPTION 'All voter registration details are required';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1
+        FROM public.elections AS e
+        WHERE e.id = p_election_id
+          AND e.is_archived = false
+          AND e.status = 'registration_open'
+          AND (
+              e.registration_opens_at IS NULL
+              OR e.registration_opens_at <= pg_catalog.now()
+          )
+          AND (
+              e.registration_closes_at IS NULL
+              OR e.registration_closes_at > pg_catalog.now()
+          )
+    ) THEN
+        RAISE EXCEPTION 'Registration is not open for this election';
+    END IF;
+
+    SELECT ev.id
+    INTO v_existing_id
+    FROM public.election_voters AS ev
+    WHERE ev.election_id = p_election_id
+      AND ev.auth_user_id = v_user_id;
+
+    IF FOUND THEN
+        RAISE EXCEPTION 'You are already registered for this election';
+    END IF;
+
+    INSERT INTO public.election_voters (
+        election_id, auth_user_id, full_name, email, phone_number,
+        department, matric_number, email_verified_at, registration_status
+    )
+    VALUES (
+        p_election_id, v_user_id, pg_catalog.btrim(p_full_name), v_email,
+        pg_catalog.btrim(p_phone_number), pg_catalog.btrim(p_department),
+        pg_catalog.btrim(p_matric_number), v_confirmed_at, 'active'
+    )
+    RETURNING id INTO v_new_id;
+
+    RETURN v_new_id;
+
+EXCEPTION
+    WHEN unique_violation THEN
+        SELECT ev.id
+        INTO v_existing_id
+        FROM public.election_voters AS ev
+        WHERE ev.election_id = p_election_id
+          AND ev.auth_user_id = auth.uid();
+
+        IF FOUND THEN
+            RAISE EXCEPTION 'You are already registered for this election';
+        END IF;
+
+        RAISE EXCEPTION
+            'This matric number is already registered for this election';
+END;
+$function$;
+
+-- Email confirmation only activates a pending voter while the election
+-- remains unarchived and registration is still open.
+CREATE OR REPLACE FUNCTION public.activate_voter_after_email_confirmation()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+BEGIN
+    IF NEW.email_confirmed_at IS NOT NULL
+       AND OLD.email_confirmed_at IS NULL THEN
+
+        UPDATE public.election_voters ev
+        SET
+            email_verified_at = NEW.email_confirmed_at,
+            registration_status = 'active'
+        FROM public.elections e
+        WHERE ev.auth_user_id = NEW.id
+          AND ev.election_id = e.id
+          AND ev.registration_status = 'pending'
+          AND e.is_archived = false
+          AND e.status = 'registration_open'
+          AND (
+              e.registration_opens_at IS NULL
+              OR e.registration_opens_at <= pg_catalog.now()
+          )
+          AND (
+              e.registration_closes_at IS NULL
+              OR e.registration_closes_at > pg_catalog.now()
+          );
+
+    END IF;
+
+    RETURN NEW;
+END;
+$function$;
