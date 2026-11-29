@@ -1312,6 +1312,39 @@ async function loadCandidates() {
   }
 }
 
+async function updateCandidateStatus(candidate, nextStatus) {
+  const allowedStatuses = ["pending", "approved", "rejected"];
+  if (!allowedStatuses.includes(nextStatus)) {
+    throw new Error("Unsupported candidate status.");
+  }
+
+  const actionLabel = nextStatus === "approved" ? "approve" : "reject";
+  if (!window.confirm(`Are you sure you want to ${actionLabel} ${candidate.full_name}?`)) {
+    return;
+  }
+
+  try {
+    const { error } = await supabase
+      .from("candidates")
+      .update({ status: nextStatus })
+      .eq("id", candidate.id)
+      .eq("election_id", candidateElectionId);
+
+    if (error) throw error;
+
+    await loadCandidates();
+    showMessage(
+      nextStatus === "approved"
+        ? `${candidate.full_name} has been approved.`
+        : `${candidate.full_name} has been rejected.`,
+      "success"
+    );
+  } catch (error) {
+    console.error("Candidate status update error:", error);
+    window.alert(error.message || "Unable to update candidate status.");
+  }
+}
+
 function renderCandidates() {
   const candidateList = document.getElementById("candidate-list");
 
@@ -1415,6 +1448,28 @@ function renderCandidates() {
           window.alert(error.message || "Unable to remove candidate photo.");
         }
       });
+
+      if (candidate.status !== "approved") {
+        const approveButton = document.createElement("button");
+        approveButton.type = "button";
+        approveButton.className = "button button-primary";
+        approveButton.textContent = "Approve";
+        approveButton.addEventListener("click", () =>
+          updateCandidateStatus(candidate, "approved")
+        );
+        actions.appendChild(approveButton);
+      }
+
+      if (candidate.status !== "rejected") {
+        const rejectButton = document.createElement("button");
+        rejectButton.type = "button";
+        rejectButton.className = "button button-danger";
+        rejectButton.textContent = "Reject";
+        rejectButton.addEventListener("click", () =>
+          updateCandidateStatus(candidate, "rejected")
+        );
+        actions.appendChild(rejectButton);
+      }
 
       const deleteButton = document.createElement("button");
       deleteButton.type = "button";
