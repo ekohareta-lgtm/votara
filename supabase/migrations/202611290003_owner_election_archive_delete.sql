@@ -19,6 +19,37 @@ CREATE INDEX IF NOT EXISTS elections_active_created_idx
     ON public.elections (organisation_id, created_at DESC)
     WHERE is_archived = false;
 
+
+-- Archived elections must never appear in the public election directory.
+CREATE OR REPLACE FUNCTION public.get_public_elections()
+RETURNS TABLE(
+    id uuid,
+    title text,
+    description text,
+    registration_closes_at timestamptz,
+    voting_starts_at timestamptz,
+    organisation_name text
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+    SELECT
+        e.id,
+        e.title,
+        e.description,
+        e.registration_closes_at,
+        e.voting_starts_at,
+        o.name AS organisation_name
+    FROM public.elections e
+    LEFT JOIN public.organisations o
+        ON o.id = e.organisation_id
+    WHERE e.is_public = true
+      AND e.is_archived = false
+    ORDER BY e.created_at DESC;
+$function$;
+
 -- Tenant administrators remain restricted to unused, active draft elections.
 CREATE OR REPLACE FUNCTION public.delete_draft_election(p_election_id uuid)
 RETURNS jsonb
