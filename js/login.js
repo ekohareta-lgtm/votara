@@ -23,7 +23,7 @@ function setLoading(loading) {
 
 function dashboardUrl() {
     return electionId
-        ? `./registration.html?election=${encodeURIComponent(electionId)}`
+        ? `./register.html?election=${encodeURIComponent(electionId)}`
         : "./dashboard.html";
 }
 
