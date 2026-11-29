@@ -430,6 +430,17 @@ if (phasePanel) {
         footer.appendChild(voteButton);
     }
 
+    if (phase === "published") {
+        const resultsButton = document.createElement("button");
+        resultsButton.type = "button";
+        resultsButton.className = "open-ballot-button";
+        resultsButton.textContent = "View official results";
+        resultsButton.addEventListener("click", () => {
+            loadVoterPublishedResults(election.election_id, card);
+        });
+        footer.appendChild(resultsButton);
+    }
+
     card.appendChild(footer);
 
     return card;
@@ -499,6 +510,116 @@ async function loadDashboard() {
             error.message || "Unable to load your elections.",
             "error"
         );
+    }
+}
+
+
+
+async function loadVoterPublishedResults(electionId, electionCard) {
+    const existing = electionCard.querySelector(".voter-results-panel");
+    if (existing) {
+        existing.remove();
+        return;
+    }
+
+    const panel = document.createElement("section");
+    panel.className = "voter-results-panel";
+    panel.style.marginTop = "18px";
+    panel.style.padding = "18px";
+    panel.style.border = "1px solid rgba(128,128,128,0.25)";
+    panel.style.borderRadius = "14px";
+    panel.textContent = "Loading official results...";
+    electionCard.appendChild(panel);
+
+    try {
+        const { data, error } = await supabase.rpc(
+            "get_voter_published_election_results",
+            { p_election_id: electionId }
+        );
+        if (error) throw error;
+
+        const rows = Array.isArray(data) ? data : [];
+        panel.replaceChildren();
+
+        if (!rows.length) {
+            panel.textContent = "No result rows are available for this election.";
+            return;
+        }
+
+        const heading = document.createElement("h3");
+        heading.textContent = "Official election results";
+        panel.appendChild(heading);
+
+        const groups = new Map();
+        rows.forEach((result) => {
+            if (!groups.has(result.position_id)) {
+                groups.set(result.position_id, {
+                    title: result.position_title || "Position",
+                    rows: []
+                });
+            }
+            groups.get(result.position_id).rows.push(result);
+        });
+
+        groups.forEach((group) => {
+            const section = document.createElement("section");
+            section.style.marginTop = "16px";
+
+            const title = document.createElement("h4");
+            title.textContent = group.title;
+            section.appendChild(title);
+
+            const tableWrap = document.createElement("div");
+            tableWrap.style.overflowX = "auto";
+
+            const table = document.createElement("table");
+            table.style.width = "100%";
+            table.style.borderCollapse = "collapse";
+
+            const thead = document.createElement("thead");
+            const headerRow = document.createElement("tr");
+            ["Candidate", "Student votes", "Final score"].forEach((label) => {
+                const th = document.createElement("th");
+                th.textContent = label;
+                th.style.textAlign = "left";
+                th.style.padding = "10px";
+                headerRow.appendChild(th);
+            });
+            thead.appendChild(headerRow);
+            table.appendChild(thead);
+
+            const tbody = document.createElement("tbody");
+            group.rows.forEach((result) => {
+                const row = document.createElement("tr");
+                const candidateCell = document.createElement("td");
+                candidateCell.textContent = result.candidate_name || "Candidate";
+                const votesCell = document.createElement("td");
+                votesCell.textContent = Number(result.student_votes || 0).toLocaleString();
+                const scoreCell = document.createElement("td");
+                scoreCell.textContent = result.final_score == null
+                    ? "Reported separately"
+                    : Number(result.final_score).toLocaleString(undefined, { maximumFractionDigits: 4 });
+
+                [candidateCell, votesCell, scoreCell].forEach((cell) => {
+                    cell.style.padding = "10px";
+                    cell.style.borderTop = "1px solid rgba(128,128,128,0.15)";
+                });
+                row.append(candidateCell, votesCell, scoreCell);
+                tbody.appendChild(row);
+            });
+            table.appendChild(tbody);
+            tableWrap.appendChild(table);
+            section.appendChild(tableWrap);
+            panel.appendChild(section);
+        });
+
+        const note = document.createElement("p");
+        note.textContent = "These are the official published results. Individual judge scores are not displayed.";
+        note.style.marginTop = "16px";
+        panel.appendChild(note);
+    } catch (error) {
+        console.error("Published voter results loading failed:", error);
+        panel.textContent = error.message || "Unable to load published results.";
     }
 }
 
