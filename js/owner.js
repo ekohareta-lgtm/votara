@@ -499,6 +499,257 @@ async function loadAdministrators() {
 }
 
 /* =========================================
+   RESULTS PUBLICATION
+========================================= */
+
+let ownerElectionRows = [];
+let ownerPreviewRows = [];
+let selectedOwnerElection = null;
+
+function setOwnerResultsMessage(message, type = '') {
+    const element = $('owner-results-status');
+    if (!element) return;
+    element.textContent = message;
+    element.dataset.state = type;
+}
+
+function renderOwnerResultsPreview(rows) {
+    const container = $('owner-results-preview');
+    if (!container) return;
+
+    container.replaceChildren();
+
+    if (!rows.length) {
+        const empty = document.createElement('p');
+        empty.textContent = 'No candidate result rows were returned for this election.';
+        container.appendChild(empty);
+        return;
+    }
+
+    const groups = new Map();
+    rows.forEach((row) => {
+        if (!groups.has(row.position_id)) {
+            groups.set(row.position_id, {
+                title: row.position_title || 'Position',
+                rows: []
+            });
+        }
+        groups.get(row.position_id).rows.push(row);
+    });
+
+    groups.forEach((group) => {
+        const wrapper = document.createElement('section');
+        wrapper.className = 'owner-panel';
+        wrapper.style.marginTop = '18px';
+
+        const heading = document.createElement('h3');
+        heading.textContent = group.title;
+        wrapper.appendChild(heading);
+
+        const tableWrap = document.createElement('div');
+        tableWrap.style.overflowX = 'auto';
+
+        const table = document.createElement('table');
+        table.className = 'owner-data-table';
+
+        const thead = document.createElement('thead');
+        const headRow = document.createElement('tr');
+        ['Candidate', 'Student votes', 'Judge score', 'Final score'].forEach((label) => {
+            const th = document.createElement('th');
+            th.textContent = label;
+            headRow.appendChild(th);
+        });
+        thead.appendChild(headRow);
+        table.appendChild(thead);
+
+        const tbody = document.createElement('tbody');
+        group.rows.forEach((result) => {
+            const row = document.createElement('tr');
+            const values = [
+                result.candidate_name || 'Candidate',
+                Number(result.student_votes || 0).toLocaleString(),
+                result.judge_score == null ? 'Not applicable' : Number(result.judge_score).toLocaleString(),
+                result.final_score == null ? 'Reported separately' : Number(result.final_score).toLocaleString(undefined, { maximumFractionDigits: 4 })
+            ];
+            values.forEach((value) => {
+                const td = document.createElement('td');
+                td.textContent = value;
+                row.appendChild(td);
+            });
+            tbody.appendChild(row);
+        });
+        table.appendChild(tbody);
+        tableWrap.appendChild(table);
+        wrapper.appendChild(tableWrap);
+        container.appendChild(wrapper);
+    });
+}
+
+function updateOwnerResultsControls() {
+    const select = $('owner-results-election');
+    const collateButton = $('collate-results-button');
+    const publishButton = $('publish-results-button');
+    const election = ownerElectionRows.find((item) => item.id === select?.value);
+    selectedOwnerElection = election || null;
+
+    if (collateButton) collateButton.disabled = !election || election.status !== 'collating';
+    if (publishButton) publishButton.disabled =
+        !election || election.status !== 'collating' || ownerPreviewRows.length === 0;
+
+    if (!election) {
+        setOwnerResultsMessage('Select an election to begin.');
+    } else if (election.status === 'published') {
+        setOwnerResultsMessage('Results have already been published. This release cannot be overwritten.');
+    } else if (election.status === 'collating') {
+        setOwnerResultsMessage('Election is ready for collation and review.');
+    } else {
+        setOwnerResultsMessage('Current election status: ' + (election.status || 'unknown') + '. Move it to collating before releasing results.');
+    }
+}
+
+async function loadOwnerResultsElections() {
+    const select = $('owner-results-election');
+    const preview = $('owner-results-preview');
+    if (!select || !preview) return;
+
+    select.disabled = true;
+    select.innerHTML = '<option value="">Loading elections...</option>';
+    preview.textContent = 'Loading election records...';
+    ownerPreviewRows = [];
+
+    try {
+        const { data, error } = await supabase
+            .from('elections')
+            .select('id, title, status, voting_ends_at')
+            .order('created_at', { ascending: false });
+
+        if (error) throw error;
+
+        ownerElectionRows = data || [];
+        select.replaceChildren();
+
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = 'Choose an election';
+        select.appendChild(placeholder);
+
+        ownerElectionRows.forEach((election) => {
+            const option = document.createElement('option');
+            option.value = election.id;
+            option.textContent = (election.title || 'Untitled election') +
+                ' · ' + (election.status || 'unknown').replaceAll('_', ' ');
+            select.appendChild(option);
+        });
+
+        if (!ownerElectionRows.length) {
+            preview.textContent = 'No elections were found.';
+        } else {
+            preview.textContent = 'Choose an election to review its results.';
+        }
+
+        select.disabled = false;
+        updateOwnerResultsControls();
+    } catch (error) {
+        console.error('Owner election results loading failed:', error);
+        preview.textContent = error.message || 'Could not load elections.';
+        setOwnerResultsMessage('Unable to load elections. Check owner access and election read permissions.', 'error');
+    }
+}
+
+async function collateOwnerResults() {
+    const election = selectedOwnerElection;
+    if (!election || election.status !== 'collating') return;
+
+    const button = $('collate-results-button');
+    const publishButton = $('publish-results-button');
+    button.disabled = true;
+    publishButton.disabled = true;
+    button.textContent = 'Collating...';
+    setOwnerResultsMessage('Calculating results for review. Nothing has been published.');
+
+    try {
+        const { data, error } = await supabase.rpc('collate_election_results', {
+            p_election_id: election.id
+        });
+        if (error) throw error;
+
+        ownerPreviewRows = data || [];
+        renderOwnerResultsPreview(ownerPreviewRows);
+
+        if (ownerPreviewRows.length) {
+            setOwnerResultsMessage('Review the candidate totals and calculation method below. Publishing requires a separate confirmation.', 'success');
+        } else {
+            setOwnerResultsMessage('Collation returned no result rows. Check candidates, ballots and judge-score entries before publishing.', 'error');
+        }
+    } catch (error) {
+        console.error('Result collation failed:', error);
+        ownerPreviewRows = [];
+        $('owner-results-preview').textContent = error.message || 'Unable to collate results.';
+        setOwnerResultsMessage(error.message || 'Unable to collate results.', 'error');
+    } finally {
+        button.textContent = 'Collate and preview';
+        updateOwnerResultsControls();
+        button.disabled = !selectedOwnerElection || selectedOwnerElection.status !== 'collating';
+        publishButton.disabled = !selectedOwnerElection || selectedOwnerElection.status !== 'collating' || ownerPreviewRows.length === 0;
+    }
+}
+
+async function publishOwnerResults() {
+    const election = selectedOwnerElection;
+    if (!election || election.status !== 'collating' || !ownerPreviewRows.length) return;
+
+    const confirmed = window.confirm(
+        'Publish the official results for "' + election.title + '"? This is a one-time release and cannot be overwritten.'
+    );
+    if (!confirmed) return;
+
+    const button = $('publish-results-button');
+    button.disabled = true;
+    button.textContent = 'Publishing...';
+
+    try {
+        const { data, error } = await supabase.rpc('publish_election_results', {
+            p_election_id: election.id
+        });
+        if (error) throw error;
+
+        setOwnerResultsMessage(
+            'Results published successfully. ' + (data?.result_count ?? ownerPreviewRows.length) + ' result rows were frozen in the publication snapshot.',
+            'success'
+        );
+
+        await loadOwnerResultsElections();
+        const select = $('owner-results-election');
+        if (select) select.value = election.id;
+        updateOwnerResultsControls();
+
+        $('owner-results-preview').textContent =
+            'This election has been published. The immutable voter-facing snapshot is now available to eligible voters.';
+    } catch (error) {
+        console.error('Result publication failed:', error);
+        setOwnerResultsMessage(error.message || 'Publication failed. No success was confirmed.', 'error');
+    } finally {
+        button.textContent = 'Publish official results';
+        updateOwnerResultsControls();
+    }
+}
+
+function setupOwnerResultsPublication() {
+    const select = $('owner-results-election');
+    select?.addEventListener('change', () => {
+        ownerPreviewRows = [];
+        $('owner-results-preview').textContent = 'Select “Collate and preview” to calculate results. Published elections cannot be republished.';
+        updateOwnerResultsControls();
+    });
+
+    $('collate-results-button')?.addEventListener('click', collateOwnerResults);
+    $('publish-results-button')?.addEventListener('click', publishOwnerResults);
+    $('refresh-results-elections')?.addEventListener('click', loadOwnerResultsElections);
+
+    loadOwnerResultsElections();
+}
+
+/* =========================================
    PLATFORM SETTINGS
 ========================================= */
 
@@ -639,6 +890,7 @@ async function initialiseOwnerDashboard() {
     setupOrganisationModal();
     setupAdminInvitation();
     setupPlatformSettings();
+    setupOwnerResultsPublication();
 
     await Promise.all([
         loadOrganisations(),
