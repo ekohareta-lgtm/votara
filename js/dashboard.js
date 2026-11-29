@@ -788,6 +788,15 @@ function renderBallotPositions() {
             const details = document.createElement("span");
             details.className = "ballot-candidate-details";
 
+            if (candidate.photoPath) {
+                const photo = document.createElement("img");
+                photo.className = "ballot-candidate-photo";
+                photo.src = supabase.storage.from("candidate-photos").getPublicUrl(candidate.photoPath).data.publicUrl;
+                photo.alt = `${candidate.name} candidate photograph`;
+                photo.loading = "lazy";
+                details.appendChild(photo);
+            }
+
             const name = document.createElement("strong");
             name.textContent = candidate.name;
 
