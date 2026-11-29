@@ -351,6 +351,44 @@ function createElectionCard(election) {
   card.append(title, description, status, dates);
 
   if (election.status === "draft") {
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.className = "button button-danger";
+    deleteButton.textContent = "Delete draft";
+    deleteButton.addEventListener("click", async () => {
+      const confirmed = window.confirm(
+        `Delete the draft election "${election.title}"? This cannot be undone. Drafts with registrations, ballots or judge scores are protected.`
+      );
+      if (!confirmed) return;
+
+      deleteButton.disabled = true;
+      deleteButton.textContent = "Deleting...";
+
+      try {
+        const { error } = await supabase.rpc("delete_draft_election", {
+          p_election_id: election.id
+        });
+        if (error) throw error;
+
+        if (selectedElectionId === election.id) {
+          selectedElectionId = null;
+          positions = [];
+          renderPositions();
+        }
+
+        await loadElections();
+        showMessage("Draft election deleted successfully.", "success");
+      } catch (error) {
+        console.error("Election deletion failed:", error);
+        window.alert(error.message || "Unable to delete this draft election.");
+        deleteButton.disabled = false;
+        deleteButton.textContent = "Delete draft";
+      }
+    });
+    card.appendChild(deleteButton);
+  }
+
+  if (election.status === "draft") {
     const openButton = document.createElement("button");
 
     openButton.type = "button";
