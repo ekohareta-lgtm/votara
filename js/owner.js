@@ -462,7 +462,7 @@ async function loadAdministrators() {
     const thead = document.createElement('thead');
     const headerRow = document.createElement('tr');
 
-    ['User ID', 'Organisation', 'Role', 'Date added'].forEach((label) => {
+    ['User ID', 'Organisation', 'Role', 'Date added', 'Access'].forEach((label) => {
         const th = document.createElement('th');
         th.textContent = label;
         headerRow.appendChild(th);
@@ -491,11 +491,350 @@ async function loadAdministrators() {
             row.appendChild(td);
         });
 
+        const actionCell = document.createElement('td');
+        if (member.role === 'tenant_admin') {
+            const removeButton = document.createElement('button');
+            removeButton.type = 'button';
+            removeButton.className = 'owner-button owner-button-danger owner-remove-admin';
+            removeButton.textContent = 'Remove access';
+            removeButton.addEventListener('click', () => removeTenantAdmin(member, removeButton));
+            actionCell.appendChild(removeButton);
+        } else {
+            actionCell.textContent = 'No action';
+        }
+        row.appendChild(actionCell);
+
         tbody.appendChild(row);
     });
 
     table.appendChild(tbody);
     container.appendChild(table);
+}
+
+async function removeTenantAdmin(member, button) {
+    const organisationName = organisations.find((item) => item.id === member.organisation_id)?.name || 'this organisation';
+    const confirmed = window.confirm(
+        'Remove tenant-admin access for this account in ' + organisationName + '? The user account itself will not be deleted.'
+    );
+    if (!confirmed) return;
+
+    button.disabled = true;
+    button.textContent = 'Removing...';
+
+    try {
+        const { error } = await supabase.rpc('remove_tenant_admin', {
+            p_membership_id: member.id
+        });
+        if (error) throw error;
+
+        await loadAdministrators();
+        setMessage('admin-invitation-message', 'Tenant-admin access removed successfully.', 'success');
+    } catch (error) {
+        console.error('Tenant-admin removal failed:', error);
+        window.alert(error.message || 'Could not remove tenant-admin access.');
+        button.disabled = false;
+        button.textContent = 'Remove access';
+    }
+}
+
+
+// ========================================
+// RESULT SETTINGS, POSITION RULES AND PRIVATE JUDGE SCORES
+// ========================================
+
+let ownerPositions = [];
+let ownerPositionRules = [];
+let ownerJudgeScoreRows = [];
+
+function ownerResultsCanConfigure() {
+    return selectedOwnerElection &&
+        ['draft', 'scheduled', 'registration_open'].includes(selectedOwnerElection.status);
+}
+
+function updateOwnerWeightFields() {
+    const weighted = $('owner-calculation-method')?.value === 'weighted';
+    document.querySelectorAll('.owner-weight-field').forEach((field) => {
+        field.hidden = !weighted;
+    });
+}
+
+function updateOwnerScoringLimitLabel() {
+    const mode = $('owner-scoring-mode')?.value;
+    const label = $('owner-scoring-limit-label');
+    if (label) label.textContent = mode === 'per_position'
+        ? 'Total points pool for this position'
+        : 'Maximum points per candidate';
+}
+
+async function loadOwnerResultConfiguration(election) {
+    const panel = $('owner-result-settings');
+    const scorePanel = $('owner-judge-score-entry');
+    if (!election || !panel || !scorePanel) return;
+
+    panel.hidden = !ownerResultsCanConfigure();
+    scorePanel.hidden = !['voting_open', 'collating'].includes(election.status);
+
+    const [settingsResult, positionsResult] = await Promise.all([
+        supabase.rpc('get_election_result_settings', { p_election_id: election.id }),
+        supabase.from('positions')
+            .select('id, title, display_order')
+            .eq('election_id', election.id)
+            .order('display_order', { ascending: true })
+    ]);
+
+    if (settingsResult.error) throw settingsResult.error;
+    if (positionsResult.error) throw positionsResult.error;
+
+    const setting = Array.isArray(settingsResult.data) ? settingsResult.data[0] : settingsResult.data;
+    $('owner-calculation-method').value = setting?.calculation_method || '';
+    $('owner-student-weight').value = setting?.student_weight ?? '';
+    $('owner-judge-weight').value = setting?.judge_weight ?? '';
+    updateOwnerWeightFields();
+
+    ownerPositions = positionsResult.data || [];
+    const positionSelect = $('owner-judging-position');
+    positionSelect.replaceChildren();
+    const placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = ownerPositions.length ? 'Choose a position' : 'No positions created';
+    positionSelect.appendChild(placeholder);
+    ownerPositions.forEach((position) => {
+        const option = document.createElement('option');
+        option.value = position.id;
+        option.textContent = position.title;
+        positionSelect.appendChild(option);
+    });
+
+    if (ownerPositions.length) {
+        const rulesResult = await supabase
+            .from('position_judging_rules')
+            .select('position_id, judging_enabled, scoring_mode, max_points_per_candidate, position_points_pool')
+            .in('position_id', ownerPositions.map((position) => position.id));
+        if (rulesResult.error) throw rulesResult.error;
+        ownerPositionRules = rulesResult.data || [];
+        positionSelect.value = ownerPositions[0].id;
+        loadOwnerPositionRuleIntoForm();
+    } else {
+        ownerPositionRules = [];
+    }
+
+    if (scorePanel && !scorePanel.hidden) {
+        await loadOwnerJudgeScores();
+    }
+}
+
+function loadOwnerPositionRuleIntoForm() {
+    const positionId = $('owner-judging-position')?.value;
+    const rule = ownerPositionRules.find((item) => item.position_id === positionId);
+    $('owner-judging-enabled').checked = Boolean(rule?.judging_enabled);
+    $('owner-scoring-mode').value = rule?.scoring_mode || 'per_candidate';
+    $('owner-scoring-limit').value = rule?.scoring_mode === 'per_position'
+        ? (rule.position_points_pool ?? '')
+        : (rule?.max_points_per_candidate ?? '');
+    updateOwnerScoringLimitLabel();
+}
+
+async function saveOwnerResultSettings() {
+    const election = selectedOwnerElection;
+    if (!election || !ownerResultsCanConfigure()) return;
+
+    const method = $('owner-calculation-method').value;
+    if (!method) {
+        setMessage('owner-result-settings-message', 'Choose a calculation method.', 'error');
+        return;
+    }
+
+    const studentWeight = $('owner-student-weight').value;
+    const judgeWeight = $('owner-judge-weight').value;
+    if (method === 'weighted' &&
+        (studentWeight === '' || judgeWeight === '' ||
+         Number(studentWeight) < 0 || Number(judgeWeight) < 0 ||
+         Number(studentWeight) + Number(judgeWeight) !== 100)) {
+        setMessage('owner-result-settings-message', 'Student and judge weights must be non-negative and total exactly 100%.', 'error');
+        return;
+    }
+
+    const button = $('save-owner-result-settings');
+    button.disabled = true;
+    button.textContent = 'Saving...';
+    try {
+        const { error } = await supabase.rpc('configure_election_results', {
+            p_election_id: election.id,
+            p_calculation_method: method,
+            p_student_weight: method === 'weighted' ? Number(studentWeight) : null,
+            p_judge_weight: method === 'weighted' ? Number(judgeWeight) : null
+        });
+        if (error) throw error;
+        setMessage('owner-result-settings-message', 'Calculation settings saved.', 'success');
+    } catch (error) {
+        setMessage('owner-result-settings-message', error.message || 'Could not save calculation settings.', 'error');
+    } finally {
+        button.disabled = false;
+        button.textContent = 'Save calculation settings';
+    }
+}
+
+async function saveOwnerPositionRule() {
+    const election = selectedOwnerElection;
+    if (!election || !ownerResultsCanConfigure()) return;
+
+    const positionId = $('owner-judging-position').value;
+    if (!positionId) {
+        setMessage('owner-position-rule-message', 'Choose a position first.', 'error');
+        return;
+    }
+
+    const enabled = $('owner-judging-enabled').checked;
+    const mode = $('owner-scoring-mode').value;
+    const limitValue = $('owner-scoring-limit').value;
+    if (enabled && (limitValue === '' || !Number.isFinite(Number(limitValue)) || Number(limitValue) <= 0)) {
+        setMessage('owner-position-rule-message', 'Enter a positive scoring limit.', 'error');
+        return;
+    }
+
+    const button = $('save-owner-position-rule');
+    button.disabled = true;
+    button.textContent = 'Saving...';
+    try {
+        const { error } = await supabase.rpc('configure_position_judging', {
+            p_election_id: election.id,
+            p_position_id: positionId,
+            p_judging_enabled: enabled,
+            p_scoring_mode: enabled ? mode : null,
+            p_max_points_per_candidate: enabled && mode === 'per_candidate' ? Number(limitValue) : null,
+            p_position_points_pool: enabled && mode === 'per_position' ? Number(limitValue) : null
+        });
+        if (error) throw error;
+
+        const existingIndex = ownerPositionRules.findIndex((item) => item.position_id === positionId);
+        const updatedRule = {
+            position_id: positionId,
+            judging_enabled: enabled,
+            scoring_mode: enabled ? mode : null,
+            max_points_per_candidate: enabled && mode === 'per_candidate' ? Number(limitValue) : null,
+            position_points_pool: enabled && mode === 'per_position' ? Number(limitValue) : null
+        };
+        if (existingIndex >= 0) ownerPositionRules[existingIndex] = updatedRule;
+        else ownerPositionRules.push(updatedRule);
+
+        setMessage('owner-position-rule-message', 'Position judging rule saved.', 'success');
+    } catch (error) {
+        setMessage('owner-position-rule-message', error.message || 'Could not save position rule.', 'error');
+    } finally {
+        button.disabled = false;
+        button.textContent = 'Save position rule';
+    }
+}
+
+async function loadOwnerJudgeScores() {
+    const container = $('owner-judge-score-list');
+    const election = selectedOwnerElection;
+    if (!container || !election) return;
+
+    container.textContent = 'Loading private judge scores...';
+    try {
+        const { data, error } = await supabase.rpc('get_judge_scores', {
+            p_election_id: election.id
+        });
+        if (error) throw error;
+        ownerJudgeScoreRows = data || [];
+        renderOwnerJudgeScores();
+    } catch (error) {
+        container.textContent = error.message || 'Unable to load judge scores.';
+    }
+}
+
+function renderOwnerJudgeScores() {
+    const container = $('owner-judge-score-list');
+    if (!container) return;
+    container.replaceChildren();
+
+    if (!ownerJudgeScoreRows.length) {
+        container.textContent = 'No approved candidates are in positions with judging enabled.';
+        return;
+    }
+
+    const tableWrap = document.createElement('div');
+    tableWrap.style.overflowX = 'auto';
+    const table = document.createElement('table');
+    table.className = 'owner-data-table';
+    const head = document.createElement('thead');
+    const headRow = document.createElement('tr');
+    ['Position', 'Candidate', 'Score', 'Entry status', 'Action'].forEach((label) => {
+        const th = document.createElement('th');
+        th.textContent = label;
+        headRow.appendChild(th);
+    });
+    head.appendChild(headRow);
+    table.appendChild(head);
+
+    const body = document.createElement('tbody');
+    ownerJudgeScoreRows.forEach((item) => {
+        const row = document.createElement('tr');
+        const positionCell = document.createElement('td');
+        positionCell.textContent = item.position_title;
+        const candidateCell = document.createElement('td');
+        candidateCell.textContent = item.candidate_name;
+
+        const scoreCell = document.createElement('td');
+        const input = document.createElement('input');
+        input.type = 'number';
+        input.min = '0';
+        input.step = '0.01';
+        input.value = item.updated_at ? String(item.score) : '';
+        input.placeholder = 'Enter score';
+        input.setAttribute('aria-label', 'Judge score for ' + item.candidate_name);
+        input.className = 'owner-score-input';
+        scoreCell.appendChild(input);
+
+        const statusCell = document.createElement('td');
+        statusCell.textContent = item.updated_at ? 'Entered' : 'Missing';
+
+        const actionCell = document.createElement('td');
+        const saveButton = document.createElement('button');
+        saveButton.type = 'button';
+        saveButton.className = 'owner-button owner-button-secondary';
+        saveButton.textContent = 'Save score';
+        saveButton.addEventListener('click', async () => {
+            if (input.value === '' || !Number.isFinite(Number(input.value)) || Number(input.value) < 0) {
+                setMessage('owner-judge-score-message', 'Enter a valid score of zero or greater.', 'error');
+                return;
+            }
+            saveButton.disabled = true;
+            saveButton.textContent = 'Saving...';
+            try {
+                const { error } = await supabase.rpc('enter_judge_score', {
+                    p_election_id: selectedOwnerElection.id,
+                    p_position_id: item.position_id,
+                    p_candidate_id: item.candidate_id,
+                    p_score: Number(input.value)
+                });
+                if (error) throw error;
+                setMessage('owner-judge-score-message', 'Score saved for ' + item.candidate_name + '.', 'success');
+                await loadOwnerJudgeScores();
+            } catch (error) {
+                setMessage('owner-judge-score-message', error.message || 'Could not save judge score.', 'error');
+            } finally {
+                saveButton.disabled = false;
+                saveButton.textContent = 'Save score';
+            }
+        });
+        actionCell.appendChild(saveButton);
+        row.append(positionCell, candidateCell, scoreCell, statusCell, actionCell);
+        body.appendChild(row);
+    });
+    table.appendChild(body);
+    tableWrap.appendChild(table);
+    container.appendChild(tableWrap);
+}
+
+function setupOwnerResultConfiguration() {
+    $('owner-calculation-method')?.addEventListener('change', updateOwnerWeightFields);
+    $('owner-scoring-mode')?.addEventListener('change', updateOwnerScoringLimitLabel);
+    $('owner-judging-position')?.addEventListener('change', loadOwnerPositionRuleIntoForm);
+    $('save-owner-result-settings')?.addEventListener('click', saveOwnerResultSettings);
+    $('save-owner-position-rule')?.addEventListener('click', saveOwnerPositionRule);
+    $('refresh-owner-judge-scores')?.addEventListener('click', loadOwnerJudgeScores);
 }
 
 /* =========================================
@@ -736,10 +1075,24 @@ async function publishOwnerResults() {
 
 function setupOwnerResultsPublication() {
     const select = $('owner-results-election');
-    select?.addEventListener('change', () => {
+    select?.addEventListener('change', async () => {
         ownerPreviewRows = [];
+        ownerJudgeScoreRows = [];
         $('owner-results-preview').textContent = 'Select “Collate and preview” to calculate results. Published elections cannot be republished.';
         updateOwnerResultsControls();
+        if (selectedOwnerElection) {
+            try {
+                await loadOwnerResultConfiguration(selectedOwnerElection);
+                setMessage('owner-result-settings-message', '');
+                setMessage('owner-position-rule-message', '');
+                setMessage('owner-judge-score-message', '');
+            } catch (error) {
+                setOwnerResultsMessage(error.message || 'Could not load result configuration.', 'error');
+            }
+        } else {
+            $('owner-result-settings').hidden = true;
+            $('owner-judge-score-entry').hidden = true;
+        }
     });
 
     $('collate-results-button')?.addEventListener('click', collateOwnerResults);
@@ -891,6 +1244,7 @@ async function initialiseOwnerDashboard() {
     setupAdminInvitation();
     setupPlatformSettings();
     setupOwnerResultsPublication();
+    setupOwnerResultConfiguration();
 
     await Promise.all([
         loadOrganisations(),
