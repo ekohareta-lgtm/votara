@@ -959,7 +959,7 @@ async function loadOwnerResultsElections() {
     try {
         const { data, error } = await supabase
             .from('elections')
-            .select('id, title, status, voting_ends_at, organisation_id')
+            .select('id, title, status, voting_ends_at, organisation_id, is_archived, archived_at')
             .order('created_at', { ascending: false });
 
         if (error) throw error;
@@ -999,27 +999,24 @@ async function loadOwnerResultsElections() {
 function renderOwnerElectionManagement() {
     const container = $('owner-election-management-list');
     if (!container) return;
-
     container.replaceChildren();
     if (!ownerElectionRows.length) {
         container.textContent = 'No elections have been created yet.';
         return;
     }
-
     const tableWrap = document.createElement('div');
     tableWrap.style.overflowX = 'auto';
     const table = document.createElement('table');
     table.className = 'owner-data-table';
     const head = document.createElement('thead');
     const headRow = document.createElement('tr');
-    ['Election', 'Organisation ID', 'Status', 'Action'].forEach((label) => {
+    ['Election', 'Organisation ID', 'Status', 'Record state', 'Actions'].forEach((label) => {
         const th = document.createElement('th');
         th.textContent = label;
         headRow.appendChild(th);
     });
     head.appendChild(headRow);
     table.appendChild(head);
-
     const body = document.createElement('tbody');
     ownerElectionRows.forEach((election) => {
         const row = document.createElement('tr');
@@ -1029,45 +1026,60 @@ function renderOwnerElectionManagement() {
         organisationCell.textContent = election.organisation_id || 'Unknown';
         const statusCell = document.createElement('td');
         statusCell.textContent = (election.status || 'unknown').replaceAll('_', ' ');
-
+        const stateCell = document.createElement('td');
+        stateCell.textContent = election.is_archived ? 'Archived' : 'Active';
         const actionCell = document.createElement('td');
-        if (election.status === 'draft') {
+        const addAction = (label, action, danger = false) => {
             const button = document.createElement('button');
             button.type = 'button';
-            button.className = 'owner-button owner-button-danger';
-            button.textContent = 'Delete draft';
+            button.className = danger ? 'owner-button owner-button-danger' : 'owner-button owner-button-secondary';
+            button.textContent = label;
+            button.style.margin = '0 6px 6px 0';
             button.addEventListener('click', async () => {
-                const confirmed = window.confirm(
-                    'Delete the draft election "' + (election.title || 'Untitled election') +
-                    '"? This cannot be undone. Drafts with registrations, ballots or judge scores are protected.'
-                );
-                if (!confirmed) return;
-
+                const exactTitle = election.title || 'Untitled election';
+                const promptText = action === 'delete'
+                    ? 'Permanently delete "' + exactTitle + '" and ALL associated election records? Type the exact election title to confirm.'
+                    : 'Type YES to ' + action + ' "' + exactTitle + '".';
+                const confirmation = window.prompt(promptText);
+                if (confirmation === null) return;
+                if (action === 'delete' ? confirmation.trim() !== exactTitle : confirmation.trim().toLowerCase() !== 'yes') {
+                    window.alert('Confirmation did not match. Nothing was changed.');
+                    return;
+                }
                 button.disabled = true;
-                button.textContent = 'Deleting...';
+                button.textContent = 'Working...';
                 try {
-                    const { error } = await supabase.rpc('delete_draft_election', {
-                        p_election_id: election.id
+                    const { error } = await supabase.rpc('owner_manage_election', {
+                        p_election_id: election.id,
+                        p_action: action
                     });
                     if (error) throw error;
                     await loadOwnerResultsElections();
-                    setOwnerResultsMessage('Draft election deleted successfully.', 'success');
+                    setOwnerResultsMessage(
+                        action === 'delete' ? 'Election and associated records permanently deleted.'
+                            : action === 'archive' ? 'Election archived. Its records and published results were retained.'
+                            : 'Election restored to active management.',
+                        'success'
+                    );
                 } catch (error) {
-                    console.error('Owner election deletion failed:', error);
-                    window.alert(error.message || 'Unable to delete this draft election.');
+                    console.error('Owner election management action failed:', error);
+                    window.alert(error.message || 'Unable to complete this election action.');
                     button.disabled = false;
-                    button.textContent = 'Delete draft';
+                    button.textContent = label;
                 }
             });
             actionCell.appendChild(button);
+        };
+        if (election.is_archived) {
+            addAction('Restore', 'restore');
+            addAction('Permanently delete', 'delete', true);
         } else {
-            actionCell.textContent = 'Protected';
+            addAction('Archive', 'archive');
+            addAction('Permanently delete', 'delete', true);
         }
-
-        row.append(titleCell, organisationCell, statusCell, actionCell);
+        row.append(titleCell, organisationCell, statusCell, stateCell, actionCell);
         body.appendChild(row);
     });
-
     table.appendChild(body);
     tableWrap.appendChild(table);
     container.appendChild(tableWrap);
