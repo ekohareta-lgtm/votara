@@ -2054,26 +2054,6 @@ function renderPublishedResults() {
     return;
   }
 
-  const method = publishedResults[0].calculation_method;
-
-  const methodLabels = {
-    student_only: "Student votes only",
-    direct_addition: "Student votes + judge points",
-    weighted: "Weighted student and judge scores",
-    separate: "Student and judge results reported separately"
-  };
-
-  const summary = document.createElement("div");
-  summary.className = "results-summary";
-  summary.style.marginBottom = "24px";
-
-  const methodLabel = document.createElement("p");
-  methodLabel.textContent =
-    "Calculation method: " + (methodLabels[method] || method);
-
-  summary.appendChild(methodLabel);
-  resultsContent.appendChild(summary);
-
   const groupedResults = new Map();
 
   publishedResults.forEach((result) => {
