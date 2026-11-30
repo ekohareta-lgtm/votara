@@ -215,13 +215,9 @@ if (createElectionForm) {
     const votingEnds = getDateValue("voting-ends");
 
     const studentCapInput = document.getElementById("student-vote-cap").value;
-    const judgeCapInput = document.getElementById("judge-vote-cap").value;
 
     const studentCap =
       studentCapInput === "" ? null : Number(studentCapInput);
-
-    const judgeCap =
-      judgeCapInput === "" ? null : Number(judgeCapInput);
 
     if (!title) {
       showElectionMessage("Please enter an election title.");
@@ -234,16 +230,6 @@ if (createElectionForm) {
     ) {
       showElectionMessage(
         "The student vote cap must be a positive whole number."
-      );
-      return;
-    }
-
-    if (
-      judgeCap !== null &&
-      (!Number.isInteger(judgeCap) || judgeCap < 0)
-    ) {
-      showElectionMessage(
-        "The judge vote cap must be zero or a positive whole number."
       );
       return;
     }
@@ -289,7 +275,6 @@ if (createElectionForm) {
         voting_starts_at: votingStarts,
         voting_ends_at: votingEnds,
         student_vote_cap: studentCap,
-        judge_vote_cap: judgeCap,
         created_by: currentUser.id
       };
 
@@ -465,7 +450,6 @@ async function loadElections() {
       voting_starts_at,
       voting_ends_at,
       student_vote_cap,
-      judge_vote_cap,
       created_at
     `)
     .eq("organisation_id", currentOrganisation)

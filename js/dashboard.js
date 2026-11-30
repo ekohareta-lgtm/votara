@@ -27,6 +27,8 @@ let currentElection = null;
 let ballotGroups = [];
 let selections = {};
 let countdownInterval = null;
+let dashboardRefreshInterval = null;
+let dashboardRefreshing = false;
 let ballotSubmitting = false;
 
 function formatDate(value) {
@@ -48,7 +50,7 @@ function readableStatus(status) {
         scheduled: "Scheduled",
         registration_open: "Registration Open",
         registration_closed: "Registration Closed",
-        voting_open: "Voting Open",
+        voting_open: "Ballots Open",
         voting_ended: "Voting Ended",
         collating: "Results Being Collated",
         published: "Results Published",
@@ -101,33 +103,12 @@ function getElectionPhase(election) {
     if (status === "published") return "published";
     if (status === "collating") return "collating";
 
-    if (votingEnds && now >= votingEnds) {
-        if (status === "voting_open" ||
-            status === "registration_open" ||
-            status === "scheduled") {
-            return "voting_ended";
-        }
-    }
-
-    if (
-        status === "voting_open" &&
-        votingStarts &&
-        votingEnds &&
-        now >= votingStarts &&
-        now < votingEnds
-    ) {
-        return "voting_open";
-    }
-
-    if (
-        votingStarts &&
-        votingEnds &&
-        now >= votingStarts &&
-        now < votingEnds &&
-        ["registration_open", "scheduled"].includes(status)
-    ) {
-        return "voting_open";
-    }
+    // Only the platform owner's explicit live status opens the ballot.
+    // Scheduled timestamps never open voting by themselves.
+    if (status === "voting_open") return "voting_open";
+    if (status === "paused") return "before_voting";
+    if (status === "ready_to_start") return "before_voting";
+    if (status === "voting_ended") return "voting_ended";
 
     if (
         status === "registration_open" &&
@@ -211,7 +192,7 @@ function createCountdown(targetDate, label) {
         const difference = new Date(targetDate).getTime() - Date.now();
 
         if (!Number.isFinite(difference) || difference <= 0) {
-            message.textContent = `${label} is starting`;
+            message.textContent = `Countdown to ${label}`;
             timer.textContent = "00:00:00";
             return;
         }
@@ -272,7 +253,7 @@ function createElectionPhasePanel(election, phase) {
             "Your participation has been recorded. Thank you for taking part.";
     } else if (phase === "voting_open") {
         icon.textContent = "●";
-        heading.textContent = "Voting is now open";
+        heading.textContent = "Ballots Open";
         description.textContent =
             "The ballot is ready. You can cast your vote when you're ready.";
     } else if (phase === "collating") {
@@ -318,11 +299,7 @@ function createElectionCard(election) {
     category.className = "card-category";
     category.textContent = "REGISTERED ELECTION";
 
-    const status = document.createElement("span");
-    status.className = `student-status status-${phase}`;
-    status.textContent = readableStatus(phase);
-
-    top.append(category, status);
+    top.appendChild(category);
 
     const title = document.createElement("h3");
     title.textContent = election.election_title || "Untitled election";
@@ -380,8 +357,8 @@ if (
     countdownLabel = "Registration";
 } else if (
     votingStarts &&
-    votingStarts > now &&
-    ["draft", "scheduled", "registration_open"].includes(election.election_status)
+    (votingStarts > now || ["ready_to_start", "paused"].includes(election.election_status)) &&
+    ["draft", "scheduled", "registration_open", "ready_to_start", "paused"].includes(election.election_status)
 ) {
     countdownTarget = election.voting_starts_at;
     countdownLabel = "Voting";
@@ -399,7 +376,10 @@ if (
 
 const phasePanel = createElectionPhasePanel(election, phase);
 
-if (phasePanel) {
+if (phasePanel && (
+    phase === "voting_open" ||
+    ["collating", "published", "cancelled", "voting_ended"].includes(phase)
+)) {
     card.appendChild(phasePanel);
 }
     const footer = document.createElement("div");
@@ -421,7 +401,7 @@ if (phasePanel) {
         const voteButton = document.createElement("button");
         voteButton.type = "button";
         voteButton.className = "open-ballot-button";
-        voteButton.textContent = "Proceed to ballot";
+        voteButton.textContent = "Ballots Open";
 
         voteButton.addEventListener("click", () => {
             openBallot(election);
@@ -484,6 +464,7 @@ async function loadDashboard() {
         }
 
         dashboardElections = data;
+        applyBallotAvailability();
 
         const student = data[0];
 
@@ -502,6 +483,17 @@ async function loadDashboard() {
         dashboardMessage.className = "dashboard-message";
 
         startCountdowns();
+
+        if (!dashboardRefreshInterval) {
+            dashboardRefreshInterval = setInterval(() => {
+                if (!dashboardRefreshing) {
+                    dashboardRefreshing = true;
+                    loadDashboard().finally(() => {
+                        dashboardRefreshing = false;
+                    });
+                }
+            }, 5000);
+        }
 
     } catch (error) {
         console.error("Dashboard error:", error);
@@ -695,6 +687,31 @@ async function loadVoterPublishedResults(electionId, electionCard) {
     } catch (error) {
         console.error("Published voter results loading failed:", error);
         panel.textContent = error.message || "Unable to load published results.";
+    }
+}
+
+function applyBallotAvailability() {
+    if (!currentElection || ballotModal.hidden || ballotSuccess.hidden === false) return;
+
+    const latest = dashboardElections.find(
+        item => item.election_id === currentElection.election_id
+    );
+    const ballotAvailable = latest?.election_status === "voting_open" && !latest.has_voted;
+
+    ballotPositions.querySelectorAll("input, button").forEach(control => {
+        control.disabled = !ballotAvailable;
+    });
+    reviewButton.disabled = !ballotAvailable;
+    submitButton.disabled = !ballotAvailable || ballotSubmitting;
+    editButton.disabled = !ballotAvailable;
+
+    if (!ballotAvailable) {
+        showBallotMessage(
+            "The ballot is temporarily unavailable. Please try again shortly.",
+            "info"
+        );
+    } else if (!ballotSubmitting) {
+        showBallotMessage("Select one candidate for every position.");
     }
 }
 
@@ -963,6 +980,14 @@ function showBallotReview() {
 
 async function submitBallot() {
     if (ballotSubmitting || !currentElection) return;
+
+    const latestElection = dashboardElections.find(
+        item => item.election_id === currentElection.election_id
+    );
+    if (latestElection?.election_status !== "voting_open") {
+        applyBallotAvailability();
+        return;
+    }
 
     if (!validateSelections()) {
         ballotReview.hidden = true;
