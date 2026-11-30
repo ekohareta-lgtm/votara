@@ -192,7 +192,7 @@ function createCountdown(targetDate, label) {
         const difference = new Date(targetDate).getTime() - Date.now();
 
         if (!Number.isFinite(difference) || difference <= 0) {
-            message.textContent = `${label} is starting`;
+            message.textContent = `Countdown to ${label}`;
             timer.textContent = "00:00:00";
             return;
         }
