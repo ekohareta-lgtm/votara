@@ -92,6 +92,42 @@ async function initialiseRegistration() {
     }
 }
 
+
+function showResendConfirmation(email) {
+    const existing = document.getElementById('resend-confirmation-button');
+    if (existing) existing.remove();
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.id = 'resend-confirmation-button';
+    button.textContent = 'Resend confirmation email';
+    button.style.marginTop = '12px';
+    button.style.padding = '12px 16px';
+    button.style.borderRadius = '8px';
+    button.style.cursor = 'pointer';
+    button.addEventListener('click', async () => {
+        button.disabled = true;
+        button.textContent = 'Sending...';
+        try {
+            const confirmationUrl = new URL('https://votarang.netlify.app/register.html');
+            confirmationUrl.searchParams.set('election', electionId);
+            const { error } = await supabase.auth.resend({
+                type: 'signup',
+                email,
+                options: { emailRedirectTo: confirmationUrl.href }
+            });
+            if (error) throw error;
+            showMessage('If the account is awaiting verification, a new confirmation email has been requested. Check your inbox and spam folder.', 'success');
+        } catch (error) {
+            showMessage(error.message || 'Unable to resend the confirmation email. Please wait a little and try again.', 'error');
+        } finally {
+            button.disabled = false;
+            button.textContent = 'Resend confirmation email';
+        }
+    });
+    form.insertAdjacentElement('afterend', button);
+}
+
 form.addEventListener('submit', async (event) => {
     event.preventDefault()
 
@@ -211,6 +247,7 @@ form.addEventListener('submit', async (event) => {
             'Account creation submitted! Please check your email and click the confirmation link to activate your account.',
             'success'
         )
+        showResendConfirmation(email)
 
         form.reset()
 
