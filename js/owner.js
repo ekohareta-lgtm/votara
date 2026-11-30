@@ -1053,7 +1053,7 @@ async function loadOwnerResultsElections() {
     try {
         const { data, error } = await supabase
             .from('elections')
-            .select('id, title, status, voting_ends_at, organisation_id, is_archived, archived_at')
+            .select('id, title, status, voting_starts_at, voting_ends_at, organisation_id, is_archived, archived_at')
             .order('created_at', { ascending: false });
 
         if (error) throw error;
@@ -1104,7 +1104,7 @@ function renderOwnerElectionManagement() {
     table.className = 'owner-data-table';
     const head = document.createElement('thead');
     const headRow = document.createElement('tr');
-    ['Election', 'Organisation ID', 'Status', 'Record state', 'Actions'].forEach((label) => {
+    ['Election', 'Organisation ID', 'Status', 'Voting starts', 'Record state', 'Actions'].forEach((label) => {
         const th = document.createElement('th');
         th.textContent = label;
         headRow.appendChild(th);
@@ -1226,7 +1226,11 @@ function renderOwnerElectionManagement() {
             addAction('Archive', 'archive');
             addAction('Permanently delete', 'delete', true);
         }
-        row.append(titleCell, organisationCell, statusCell, stateCell, actionCell);
+        const scheduleCell = document.createElement('td');
+        scheduleCell.textContent = election.voting_starts_at
+            ? new Date(election.voting_starts_at).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' })
+            : 'Not scheduled';
+        row.append(titleCell, organisationCell, statusCell, scheduleCell, stateCell, actionCell);
         body.appendChild(row);
     });
     table.appendChild(body);
