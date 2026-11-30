@@ -57,7 +57,7 @@ forgotPasswordLink.addEventListener("click", async (event) => {
 
     try {
         const redirectTo = new URL(
-            "./admin-reset-password.html",
+            "./voter-reset-password.html",
             window.location.href
         ).href;
 
