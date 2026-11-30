@@ -118,6 +118,47 @@ function renderElection(election) {
         )
     );
 
+    const countdownBlock = document.createElement("div");
+    const countdownLabel = document.createElement("span");
+    countdownLabel.className = "election-date-label";
+    countdownLabel.textContent = "Voting countdown";
+    const countdownValue = document.createElement("strong");
+    countdownValue.className = "election-date-value";
+    countdownValue.textContent = election.voting_starts_at
+        ? "Calculating..."
+        : "Start time not set";
+    countdownBlock.append(countdownLabel, countdownValue);
+    dates.appendChild(countdownBlock);
+
+    if (election.voting_starts_at) {
+        const targetTime = new Date(election.voting_starts_at).getTime();
+        const updateCountdown = () => {
+            const remaining = targetTime - Date.now();
+            if (remaining <= 0) {
+                countdownValue.textContent = "Scheduled start reached. Awaiting platform owner.";
+                return;
+            }
+            const totalSeconds = Math.floor(remaining / 1000);
+            const days = Math.floor(totalSeconds / 86400);
+            const hours = Math.floor((totalSeconds % 86400) / 3600);
+            const minutes = Math.floor((totalSeconds % 3600) / 60);
+            const seconds = totalSeconds % 60;
+            countdownValue.textContent =
+                (days ? days + "d " : "") +
+                String(hours).padStart(2, "0") + ":" +
+                String(minutes).padStart(2, "0") + ":" +
+                String(seconds).padStart(2, "0");
+        };
+        updateCountdown();
+        const countdownTimer = window.setInterval(() => {
+            if (!countdownValue.isConnected) {
+                window.clearInterval(countdownTimer);
+                return;
+            }
+            updateCountdown();
+        }, 1000);
+    }
+
     // Actions
     const actions = document.createElement("div");
     actions.className = "election-card-actions";
