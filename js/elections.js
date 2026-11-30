@@ -60,34 +60,7 @@ function renderElection(election) {
     mark.textContent = "▤";
     mark.setAttribute("aria-hidden", "true");
 
-    const status = document.createElement("span");
-    status.className = "election-status";
-
-    if (election.status) {
-        const safeStatus = [
-            "draft",
-            "scheduled",
-            "registration_open",
-            "ready_to_start",
-            "voting_open",
-            "paused",
-            "collating",
-            "published",
-            "cancelled"
-        ];
-
-        const statusClass = safeStatus.includes(election.status)
-            ? election.status
-            : "";
-
-        if (statusClass) {
-            status.classList.add(`status-${statusClass}`);
-        }
-    }
-
-    status.textContent = formatStatus(election.status);
-
-    cardTop.append(mark, status);
+    cardTop.appendChild(mark);
 
     // Election title
     const title = document.createElement("h2");
@@ -135,23 +108,17 @@ function renderElection(election) {
     if (election.voting_starts_at) {
         const targetTime = new Date(election.voting_starts_at).getTime();
         const updateCountdown = () => {
-            if (election.status === "voting_open") {
-                countdownValue.textContent = "Voting is live";
-                return;
-            }
-            if (election.status === "paused") {
-                countdownValue.textContent = "Voting is paused";
-                return;
-            }
             if (["collating", "published", "cancelled"].includes(election.status)) {
-                countdownValue.textContent = formatStatus(election.status);
+                countdownValue.textContent = election.status === "published"
+                    ? "Results published"
+                    : election.status === "collating"
+                        ? "Results are being prepared"
+                        : "Election closed";
                 return;
             }
             const remaining = targetTime - Date.now();
             if (remaining <= 0) {
-                countdownValue.textContent = election.status === "ready_to_start"
-                    ? "Scheduled start reached. Awaiting platform owner."
-                    : "Scheduled start time reached.";
+                countdownValue.textContent = "00:00:00";
                 return;
             }
             const totalSeconds = Math.floor(remaining / 1000);
