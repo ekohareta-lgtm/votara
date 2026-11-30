@@ -299,11 +299,7 @@ function createElectionCard(election) {
     category.className = "card-category";
     category.textContent = "REGISTERED ELECTION";
 
-    const status = document.createElement("span");
-    status.className = `student-status status-${phase}`;
-    status.textContent = readableStatus(phase);
-
-    top.append(category, status);
+    top.appendChild(category);
 
     const title = document.createElement("h3");
     title.textContent = election.election_title || "Untitled election";
@@ -380,7 +376,10 @@ if (
 
 const phasePanel = createElectionPhasePanel(election, phase);
 
-if (phasePanel) {
+if (phasePanel && (
+    phase === "voting_open" ||
+    ["collating", "published", "cancelled", "voting_ended"].includes(phase)
+)) {
     card.appendChild(phasePanel);
 }
     const footer = document.createElement("div");
@@ -402,7 +401,7 @@ if (phasePanel) {
         const voteButton = document.createElement("button");
         voteButton.type = "button";
         voteButton.className = "open-ballot-button";
-        voteButton.textContent = "Proceed to ballot";
+        voteButton.textContent = "Ballots Open";
 
         voteButton.addEventListener("click", () => {
             openBallot(election);
