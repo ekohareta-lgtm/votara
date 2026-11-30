@@ -357,8 +357,8 @@ if (
     countdownLabel = "Registration";
 } else if (
     votingStarts &&
-    votingStarts > now &&
-    ["draft", "scheduled", "registration_open"].includes(election.election_status)
+    (votingStarts > now || ["ready_to_start", "paused"].includes(election.election_status)) &&
+    ["draft", "scheduled", "registration_open", "ready_to_start", "paused"].includes(election.election_status)
 ) {
     countdownTarget = election.voting_starts_at;
     countdownLabel = "Voting";
