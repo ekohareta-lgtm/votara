@@ -95,7 +95,15 @@ function offerResendConfirmation(email) {
         button.disabled = true;
         button.textContent = 'Requesting email...';
         try {
-            const { error } = await supabase.auth.resend({ type: 'signup', email });
+            const confirmationUrl = new URL('https://votarang.netlify.app/register.html');
+            if (electionId) {
+                confirmationUrl.searchParams.set('election', electionId);
+            }
+            const { error } = await supabase.auth.resend({
+                type: 'signup',
+                email,
+                options: { emailRedirectTo: confirmationUrl.href }
+            });
             if (error) throw error;
             showMessage('If this account is awaiting verification, a new email has been requested. Check your inbox and spam folder.', 'success');
         } catch (error) {
