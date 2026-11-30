@@ -10,8 +10,10 @@ export default defineConfig({
     login: resolve(import.meta.dirname, 'login.html'),
     dashboard: resolve(import.meta.dirname, 'dashboard.html'),
     admin: resolve(import.meta.dirname, 'admin.html'),
+    adminLogin: resolve(import.meta.dirname, 'admin-login.html'),
     owner: resolve(import.meta.dirname, 'owner.html'),
     adminAcceptInvite: resolve(import.meta.dirname, 'admin-accept-invite.html'),
-    adminResetPassword: resolve(import.meta.dirname, 'admin-reset-password.html')
+    adminResetPassword: resolve(import.meta.dirname, 'admin-reset-password.html'),
+    voterResetPassword: resolve(import.meta.dirname, 'voter-reset-password.html')
   }
 })
