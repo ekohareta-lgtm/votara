@@ -40,9 +40,7 @@ BEGIN
     v_definition := pg_get_functiondef('public.configure_election_results(uuid,text,numeric,numeric)'::regprocedure);
     v_definition := replace(
         v_definition,
-        $old$IF v_election_status NOT IN ('draft', 'scheduled', 'registration_open', 'ready_to_start') THEN
-        RAISE EXCEPTION 'Result settings cannot be changed after voting opens';
-    END IF;$old$,
+        $old$IF v_election_status NOT IN ('draft', 'scheduled', 'registration_open', 'ready_to_start') THEN$old$,
         $new$IF v_election_status NOT IN ('draft', 'scheduled', 'registration_open', 'ready_to_start')
        AND NOT (
            v_election_status = 'collating'
@@ -50,11 +48,9 @@ BEGIN
                SELECT 1 FROM public.election_result_publications p
                WHERE p.election_id = p_election_id
            )
-       ) THEN
-        RAISE EXCEPTION 'Result settings can only be changed before voting or during unpublished collation';
-    END IF;$new$
+       ) THEN$new$
     );
-    IF position($needle$during unpublished collation$needle$ in v_definition) = 0 THEN
+    IF position($needle$v_election_status = 'collating'$needle$ in v_definition) = 0 THEN
         RAISE EXCEPTION 'Could not add result-settings recovery window';
     END IF;
     EXECUTE v_definition;
@@ -62,9 +58,7 @@ BEGIN
     v_definition := pg_get_functiondef('public.configure_position_judging(uuid,uuid,boolean,text,numeric,numeric)'::regprocedure);
     v_definition := replace(
         v_definition,
-        $old$IF v_election_status NOT IN ('draft', 'scheduled', 'registration_open', 'ready_to_start') THEN
-        RAISE EXCEPTION 'Judging rules cannot be changed after voting opens';
-    END IF;$old$,
+        $old$IF v_election_status NOT IN ('draft', 'scheduled', 'registration_open', 'ready_to_start') THEN$old$,
         $new$IF v_election_status NOT IN ('draft', 'scheduled', 'registration_open', 'ready_to_start')
        AND NOT (
            v_election_status = 'collating'
@@ -72,11 +66,9 @@ BEGIN
                SELECT 1 FROM public.election_result_publications p
                WHERE p.election_id = p_election_id
            )
-       ) THEN
-        RAISE EXCEPTION 'Judging rules can only be changed before voting or during unpublished collation';
-    END IF;$new$
+       ) THEN$new$
     );
-    IF position($needle$during unpublished collation$needle$ in v_definition) = 0 THEN
+    IF position($needle$v_election_status = 'collating'$needle$ in v_definition) = 0 THEN
         RAISE EXCEPTION 'Could not add judging-rule recovery window';
     END IF;
     EXECUTE v_definition;
