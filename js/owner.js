@@ -548,7 +548,7 @@ let ownerJudgeScoreRows = [];
 
 function ownerResultsCanConfigure() {
     return selectedOwnerElection &&
-        ['draft', 'scheduled', 'registration_open'].includes(selectedOwnerElection.status);
+        ['draft', 'scheduled', 'registration_open', 'ready_to_start'].includes(selectedOwnerElection.status);
 }
 
 function updateOwnerWeightFields() {
@@ -572,7 +572,7 @@ async function loadOwnerResultConfiguration(election) {
     if (!election || !panel || !scorePanel) return;
 
     panel.hidden = !ownerResultsCanConfigure();
-    scorePanel.hidden = !['voting_open', 'collating'].includes(election.status);
+    scorePanel.hidden = election.status !== 'collating';
 
     const [settingsResult, positionsResult] = await Promise.all([
         supabase.rpc('get_election_result_settings', { p_election_id: election.id }),
@@ -1164,6 +1164,61 @@ function renderOwnerElectionManagement() {
             });
             actionCell.appendChild(button);
         };
+        if (!election.is_archived) {
+            const lifecycleActions = {
+                ready_to_start: ['Start voting', 'start_election_manually'],
+                voting_open: ['Pause voting', 'pause_election_manually'],
+                paused: ['Resume voting', 'resume_election_manually']
+            };
+            const lifecycle = lifecycleActions[election.status];
+            if (lifecycle) {
+                const [label, rpcName] = lifecycle;
+                const control = document.createElement('button');
+                control.type = 'button';
+                control.className = 'owner-button owner-button-primary';
+                control.textContent = label;
+                control.style.margin = '0 6px 6px 0';
+                control.addEventListener('click', async () => {
+                    if (!window.confirm(label + ' for "' + (election.title || 'Untitled election') + '"?')) return;
+                    control.disabled = true;
+                    control.textContent = 'Updating...';
+                    try {
+                        const { error } = await supabase.rpc(rpcName, { p_election_id: election.id });
+                        if (error) throw error;
+                        await loadOwnerResultsElections();
+                        setOwnerResultsMessage('Election status updated successfully.', 'success');
+                    } catch (error) {
+                        window.alert(error.message || 'Could not update election status.');
+                        control.disabled = false;
+                        control.textContent = label;
+                    }
+                });
+                actionCell.appendChild(control);
+            }
+            if (['voting_open', 'paused'].includes(election.status)) {
+                const endButton = document.createElement('button');
+                endButton.type = 'button';
+                endButton.className = 'owner-button owner-button-danger';
+                endButton.textContent = 'End voting';
+                endButton.style.margin = '0 6px 6px 0';
+                endButton.addEventListener('click', async () => {
+                    if (!window.confirm('End voting now and move "' + (election.title || 'Untitled election') + '" to collation? This cannot be undone.')) return;
+                    endButton.disabled = true;
+                    endButton.textContent = 'Ending...';
+                    try {
+                        const { error } = await supabase.rpc('end_election_manually', { p_election_id: election.id });
+                        if (error) throw error;
+                        await loadOwnerResultsElections();
+                        setOwnerResultsMessage('Voting ended. The election is ready for collation.', 'success');
+                    } catch (error) {
+                        window.alert(error.message || 'Could not end voting.');
+                        endButton.disabled = false;
+                        endButton.textContent = 'End voting';
+                    }
+                });
+                actionCell.appendChild(endButton);
+            }
+        }
         if (election.is_archived) {
             addAction('Restore', 'restore');
             addAction('Permanently delete', 'delete', true);
