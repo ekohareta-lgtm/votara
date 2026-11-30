@@ -548,7 +548,7 @@ let ownerJudgeScoreRows = [];
 
 function ownerResultsCanConfigure() {
     return selectedOwnerElection &&
-        ['draft', 'scheduled', 'registration_open', 'ready_to_start'].includes(selectedOwnerElection.status);
+        ['draft', 'scheduled', 'registration_open', 'ready_to_start', 'collating'].includes(selectedOwnerElection.status);
 }
 
 function updateOwnerWeightFields() {
