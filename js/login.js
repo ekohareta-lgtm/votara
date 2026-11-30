@@ -81,6 +81,33 @@ forgotPasswordLink.addEventListener("click", async (event) => {
     }
 });
 
+
+function offerResendConfirmation(email) {
+    let button = document.getElementById('resend-login-confirmation');
+    if (button) button.remove();
+    button = document.createElement('button');
+    button.type = 'button';
+    button.id = 'resend-login-confirmation';
+    button.textContent = 'Resend verification email';
+    button.style.display = 'block';
+    button.style.marginTop = '12px';
+    button.addEventListener('click', async () => {
+        button.disabled = true;
+        button.textContent = 'Requesting email...';
+        try {
+            const { error } = await supabase.auth.resend({ type: 'signup', email });
+            if (error) throw error;
+            showMessage('If this account is awaiting verification, a new email has been requested. Check your inbox and spam folder.', 'success');
+        } catch (error) {
+            showMessage(error.message || 'Unable to resend verification email.');
+        } finally {
+            button.disabled = false;
+            button.textContent = 'Resend verification email';
+        }
+    });
+    loginForm.insertAdjacentElement('afterend', button);
+}
+
 // Organisation selection
 function showOrganisationSelection(organisations) {
     loginForm.style.display = "none";
@@ -237,7 +264,13 @@ loginForm.addEventListener("submit", async (event) => {
                 password
             });
 
-        if (error) throw error;
+        if (error) {
+            if (error.code === "email_not_confirmed" || /email not confirmed/i.test(error.message || "")) {
+                offerResendConfirmation(email);
+                throw new Error("Your email is not verified yet. Use the button below to request another confirmation email.");
+            }
+            throw error;
+        }
 
         await routeAuthenticatedUser(data.user);
     } catch (error) {
