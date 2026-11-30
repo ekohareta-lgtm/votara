@@ -1316,7 +1316,45 @@ async function publishOwnerResults() {
     }
 }
 
+function printOwnerDashboard() {
+    const content = document.querySelector('.owner-content');
+    if (!content) return;
+
+    const printWindow = window.open('', '_blank', 'width=1100,height=850');
+    if (!printWindow) {
+        window.alert('Allow pop-ups to print the owner dashboard.');
+        return;
+    }
+
+    const report = content.cloneNode(true);
+    report.querySelectorAll('button').forEach((button) => button.remove());
+    report.querySelectorAll('.owner-modal, [role="dialog"]').forEach((element) => element.remove());
+
+    printWindow.document.open();
+    printWindow.document.write(`<!DOCTYPE html><html><head>
+        <title>VOTARA | Platform Owner Dashboard</title>
+        <meta charset="utf-8">
+        <link rel="stylesheet" href="./css/style.css">
+        <link rel="stylesheet" href="./css/owner.css">
+        <style>
+            body{background:#fff!important;padding:24px;color:#172333}
+            .owner-content{max-width:none!important;padding:0!important}
+            .owner-section{break-inside:avoid-page}
+            button,.owner-sidebar,.owner-topbar-actions{display:none!important}
+            input,select,textarea{border:0!important;background:transparent!important;color:#172333!important}
+            @media print{body{padding:12mm}.owner-section{break-inside:avoid-page}}
+        </style>
+    </head><body><main class="owner-main"><header class="owner-topbar">
+        <div class="owner-topbar-heading"><span class="owner-eyebrow">VOTARA PLATFORM</span>
+        <h1>Platform Owner Dashboard</h1><p>Printed ${new Date().toLocaleString()}</p></div>
+    </header><div class="owner-content">${report.innerHTML}</div></main></body></html>`);
+    printWindow.document.close();
+    printWindow.focus();
+    printWindow.onload = () => printWindow.print();
+}
+
 function setupOwnerResultsPublication() {
+    $('print-owner-dashboard')?.addEventListener('click', printOwnerDashboard);
     const select = $('owner-results-election');
     select?.addEventListener('change', async () => {
         ownerPreviewRows = [];
