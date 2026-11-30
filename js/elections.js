@@ -68,7 +68,9 @@ function renderElection(election) {
             "draft",
             "scheduled",
             "registration_open",
+            "ready_to_start",
             "voting_open",
+            "paused",
             "collating",
             "published",
             "cancelled"
@@ -133,9 +135,23 @@ function renderElection(election) {
     if (election.voting_starts_at) {
         const targetTime = new Date(election.voting_starts_at).getTime();
         const updateCountdown = () => {
+            if (election.status === "voting_open") {
+                countdownValue.textContent = "Voting is live";
+                return;
+            }
+            if (election.status === "paused") {
+                countdownValue.textContent = "Voting is paused";
+                return;
+            }
+            if (["collating", "published", "cancelled"].includes(election.status)) {
+                countdownValue.textContent = formatStatus(election.status);
+                return;
+            }
             const remaining = targetTime - Date.now();
             if (remaining <= 0) {
-                countdownValue.textContent = "Scheduled start reached. Awaiting platform owner.";
+                countdownValue.textContent = election.status === "ready_to_start"
+                    ? "Scheduled start reached. Awaiting platform owner."
+                    : "Scheduled start time reached.";
                 return;
             }
             const totalSeconds = Math.floor(remaining / 1000);
@@ -167,17 +183,33 @@ function renderElection(election) {
     hint.className = "election-card-hint";
     hint.textContent = "Participation starts here.";
 
-    const registerLink = document.createElement("a");
-    registerLink.href =
-        `register.html?election=${encodeURIComponent(election.id)}`;
-    registerLink.className = "button";
-    registerLink.textContent = "Register";
-    
-    const arrow = document.createElement("span");
-    arrow.textContent = "→";
-    registerLink.appendChild(arrow);
+    if (election.status === "registration_open") {
+        const registerLink = document.createElement("a");
+        registerLink.href =
+            `register.html?election=${encodeURIComponent(election.id)}`;
+        registerLink.className = "button";
+        registerLink.textContent = "Register";
 
-    actions.append(hint, registerLink);
+        const arrow = document.createElement("span");
+        arrow.textContent = "→";
+        registerLink.appendChild(arrow);
+        actions.append(hint, registerLink);
+    } else {
+        const stateHint = document.createElement("span");
+        stateHint.className = "election-card-hint";
+        stateHint.textContent = election.status === "ready_to_start"
+            ? "Registration closed. Awaiting platform owner to start voting."
+            : election.status === "voting_open"
+                ? "Voting is in progress."
+                : election.status === "paused"
+                    ? "Voting is temporarily paused."
+                    : election.status === "published"
+                        ? "Election results have been published."
+                        : election.status === "collating"
+                            ? "Votes are being collated."
+                            : "Registration is not currently open.";
+        actions.append(stateHint);
+    }
 
     card.append(
         cardTop,
