@@ -1748,14 +1748,8 @@ async function loadVoters(electionId) {
       .select(`
         id,
         full_name,
-        email,
-        phone_number,
         department,
-        matric_number,
-        registration_status,
-        registered_at,
-        email_verified_at,
-        has_voted
+        matric_number
       `)
       .eq("election_id", electionId)
       .order("registered_at", { ascending: false });
@@ -1779,45 +1773,26 @@ async function loadVoters(electionId) {
 }
 
 function updateVoterStatistics() {
-  const total = registeredVoters.length;
+  const totalElement = document.getElementById("voter-total");
+  if (totalElement) totalElement.textContent = registeredVoters.length.toLocaleString();
+}
 
-  const verified = registeredVoters.filter(
-    (voter) => Boolean(voter.email_verified_at)
-  ).length;
-
-  const pending = total - verified;
-
-  const voted = registeredVoters.filter(
-    (voter) => voter.has_voted
-  ).length;
-
-  document.getElementById("voter-total").textContent = total;
-  document.getElementById("voter-verified").textContent = verified;
-  document.getElementById("voter-pending").textContent = pending;
-  document.getElementById("voter-voted").textContent = voted;
+function maskMatricNumber(value) {
+  const matric = String(value || "").trim();
+  if (!matric) return "—";
+  if (matric.length <= 3) return "•".repeat(matric.length);
+  return "•".repeat(Math.max(4, matric.length - 3)) + matric.slice(-3);
 }
 
 function renderVoters() {
   if (!votersList) return;
 
-  const searchTerm = (voterSearchInput?.value || "")
-    .trim()
-    .toLowerCase();
-
-  const filteredVoters = registeredVoters.filter((voter) => {
-    return [
-      voter.full_name,
-      voter.email,
-      voter.matric_number,
-      voter.department,
-      voter.phone_number
-    ].some((value) =>
-      (value || "").toLowerCase().includes(searchTerm)
-    );
-  });
+  const searchTerm = (voterSearchInput?.value || "").trim().toLowerCase();
+  const filteredVoters = registeredVoters.filter((voter) => [
+    voter.full_name, voter.matric_number, voter.department
+  ].some((value) => String(value || "").toLowerCase().includes(searchTerm)));
 
   votersList.replaceChildren();
-
   if (registeredVoters.length === 0) {
     votersList.innerHTML = `
       <div class="empty-state-icon">♧</div>
@@ -1826,7 +1801,6 @@ function renderVoters() {
     `;
     return;
   }
-
   if (filteredVoters.length === 0) {
     votersList.textContent = "No voters match your search.";
     return;
@@ -1834,87 +1808,33 @@ function renderVoters() {
 
   const tableWrapper = document.createElement("div");
   tableWrapper.style.overflowX = "auto";
-
   const table = document.createElement("table");
   table.style.width = "100%";
   table.style.borderCollapse = "collapse";
-
-  const headings = [
-    "Voter",
-    "Matric number",
-    "Department",
-    "Registration",
-    "Voting status",
-    "Registered"
-  ];
-
   const header = document.createElement("thead");
   const headerRow = document.createElement("tr");
 
-  headings.forEach((heading) => {
+  ["Voter name", "Matric number", "Department"].forEach((heading) => {
     const th = document.createElement("th");
     th.textContent = heading;
     th.style.textAlign = "left";
     th.style.padding = "14px 12px";
     headerRow.appendChild(th);
   });
-
   header.appendChild(headerRow);
   table.appendChild(header);
 
   const body = document.createElement("tbody");
-
   filteredVoters.forEach((voter) => {
     const row = document.createElement("tr");
-
-    const voterCell = document.createElement("td");
-    voterCell.style.padding = "14px 12px";
-
-    const name = document.createElement("strong");
-    name.textContent = voter.full_name;
-
-    const email = document.createElement("div");
-    email.textContent = voter.email || "No email";
-    email.style.fontSize = "0.85em";
-    email.style.opacity = "0.7";
-
-    voterCell.append(name, email);
-
-    const matricCell = document.createElement("td");
-    matricCell.textContent = voter.matric_number;
-
-    const departmentCell = document.createElement("td");
-    departmentCell.textContent = voter.department;
-
-    const registrationCell = document.createElement("td");
-    const verified = Boolean(voter.email_verified_at);
-
-    registrationCell.textContent = verified
-      ? "Verified"
-      : (voter.registration_status || "Pending");
-
-    const votingCell = document.createElement("td");
-    votingCell.textContent = voter.has_voted
-      ? "Voted"
-      : "Not voted";
-
-    const dateCell = document.createElement("td");
-    dateCell.textContent = voter.registered_at
-      ? new Date(voter.registered_at).toLocaleDateString()
-      : "—";
-
-    row.append(
-      voterCell,
-      matricCell,
-      departmentCell,
-      registrationCell,
-      votingCell,
-      dateCell
-    );
-
+    [voter.full_name || "—", maskMatricNumber(voter.matric_number), voter.department || "—"].forEach((value) => {
+      const cell = document.createElement("td");
+      cell.textContent = value;
+      cell.style.padding = "14px 12px";
+      row.appendChild(cell);
+    });
     body.appendChild(row);
   });
-
   table.appendChild(body);
   tableWrapper.appendChild(table);
   votersList.appendChild(tableWrapper);
