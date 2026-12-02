@@ -1,0 +1,244 @@
+/*
+ * VOTARA seasonal theme
+ * A temporary Christmas finish that keeps the established navy-and-gold
+ * identity, layout, data and election workflows intact.
+ */
+
+:root {
+    --holiday-evergreen: #174b3b;
+    --holiday-evergreen-deep: #103629;
+    --holiday-cranberry: #8f3040;
+    --holiday-cranberry-bright: #b44755;
+    --holiday-gold: #d8b86f;
+    --holiday-snow: #fffaf0;
+}
+
+/* A quiet evergreen / cranberry / gold ribbon across every page. */
+body::before {
+    position: fixed;
+    z-index: 9999;
+    inset: 0 0 auto;
+    height: 4px;
+    pointer-events: none;
+    content: "";
+    background: linear-gradient(
+        90deg,
+        var(--holiday-evergreen) 0 34%,
+        var(--holiday-gold) 34% 39%,
+        var(--holiday-cranberry) 39% 72%,
+        var(--holiday-gold) 72% 77%,
+        var(--holiday-evergreen) 77% 100%
+    );
+}
+
+/* Keep the original VOTARA palette, with seasonal warmth in the highlights. */
+.logo,
+.brand span,
+.brand i,
+.login-logo span,
+.login-mobile-logo span,
+.brand-logo span,
+.mobile-logo span,
+.owner-logo span,
+.admin-logo span,
+.preview-brand span {
+    color: var(--holiday-gold);
+}
+
+.site-header,
+.elections-navbar,
+.dashboard-navbar {
+    border-bottom-color: rgba(216, 184, 111, .24);
+}
+
+.site-header {
+    background: rgba(13, 35, 30, .97);
+}
+
+.hero,
+.closing-cta,
+.login-brand,
+.registration-brand,
+.admin-sidebar,
+.owner-sidebar,
+.elections-hero {
+    background-color: #102b25;
+    background-image:
+        radial-gradient(ellipse at 82% 16%, rgba(143, 48, 64, .20), transparent 34%),
+        radial-gradient(ellipse at 12% 88%, rgba(23, 75, 59, .42), transparent 38%),
+        linear-gradient(125deg, #101c2c, #12372d 68%, #101c2c);
+}
+
+.hero-glow-one,
+.hero-glow-two,
+.cta-decoration,
+.registration-brand::before,
+.registration-brand::after,
+.login-brand::before,
+.login-brand::after {
+    border-color: rgba(216, 184, 111, .15);
+}
+
+.hero-eyebrow,
+.section-kicker,
+.login-eyebrow,
+.brand-eyebrow,
+.form-eyebrow,
+.owner-brand-caption {
+    color: var(--holiday-gold);
+}
+
+.eyebrow-dot,
+.trust-mark,
+.process-check {
+    background: var(--holiday-cranberry-bright);
+}
+
+.nav-cta,
+.button-primary,
+.dark-button,
+.owner-button-primary,
+.admin-button-primary {
+    border-color: transparent;
+}
+
+.nav-cta,
+.button-primary {
+    background: linear-gradient(115deg, #d8b86f, #c9a45c);
+    color: #14251f;
+}
+
+.dark-button,
+.owner-button-primary,
+.admin-button-primary {
+    background: var(--holiday-evergreen);
+}
+
+.dark-button:hover,
+.owner-button-primary:hover,
+.admin-button-primary:hover {
+    background: #205d48;
+}
+
+.feature-card-large {
+    background: linear-gradient(145deg, #102b25, #183e32);
+    border-color: rgba(23, 75, 59, .35);
+}
+
+.feature-symbol,
+.feature-tag,
+.gold-icon,
+.owner-panel-icon,
+.owner-settings-icon {
+    color: var(--holiday-evergreen);
+    background: #f7f0df;
+}
+
+.feature-card a,
+.owner-button-symbol {
+    color: var(--holiday-cranberry-bright);
+}
+
+.preview-progress span {
+    background: linear-gradient(90deg, var(--holiday-evergreen), var(--holiday-gold));
+}
+
+.preview-check,
+.floating-icon {
+    color: var(--holiday-evergreen);
+    background: #eaf3ed;
+}
+
+.floating-card-top,
+.floating-card-bottom {
+    border-top: 2px solid rgba(143, 48, 64, .28);
+}
+
+.owner-workspace-icon {
+    background: var(--holiday-gold);
+}
+
+.owner-nav-link.active,
+.admin-nav-link.active {
+    border-color: rgba(216, 184, 111, .2);
+    background: rgba(23, 75, 59, .28);
+}
+
+.owner-nav-link.active .owner-nav-icon,
+.admin-nav-link.active .nav-icon {
+    color: var(--holiday-gold);
+}
+
+.owner-welcome,
+.admin-welcome,
+.dashboard-welcome {
+    background:
+        radial-gradient(circle at 88% 18%, rgba(216, 184, 111, .16), transparent 30%),
+        linear-gradient(120deg, #102b25, #183e32 70%, #102b25);
+}
+
+.owner-welcome-mark,
+.welcome-mark {
+    color: rgba(216, 184, 111, .18);
+}
+
+.owner-panel,
+.admin-panel,
+.feature-card,
+.dashboard-election-card,
+.election-card {
+    box-shadow: 0 12px 34px rgba(16, 28, 44, .055);
+}
+
+.owner-panel,
+.admin-panel {
+    border-top-color: rgba(23, 75, 59, .18);
+}
+
+.owner-panel-tag,
+.owner-status {
+    border-color: rgba(23, 75, 59, .15);
+    color: var(--holiday-evergreen);
+    background: #edf5ef;
+}
+
+.owner-data-table th,
+.admin-data-table th {
+    background: #f4f7f3;
+}
+
+.site-footer {
+    background: #0c211c;
+    border-top: 2px solid rgba(216, 184, 111, .35);
+}
+
+::selection {
+    color: #fff;
+    background: var(--holiday-evergreen);
+}
+
+/* Static, low-contrast winter sparkle. No animation over ballot controls. */
+.hero,
+.elections-hero,
+.login-brand,
+.registration-brand,
+.owner-welcome,
+.dashboard-welcome {
+    background-blend-mode: normal, normal, normal;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        transition-duration: .01ms !important;
+    }
+}
+
+@media print {
+    body::before {
+        display: none !important;
+    }
+}
