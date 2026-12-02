@@ -1694,6 +1694,7 @@ async function deleteCandidate(candidate) {
 // VOTER MANAGEMENT
 // ========================================
 let registeredVoters = [];
+let registeredVoterTotal = 0;
 
 function initialiseVoterSection() {
   if (!votersElectionSelect) return;
@@ -1728,6 +1729,7 @@ function initialiseVoterSection() {
 
 async function loadVoters(electionId) {
   registeredVoters = [];
+  registeredVoterTotal = 0;
 
   if (!electionId) {
     votersList.textContent = "Choose an election to view its voters.";
@@ -1743,19 +1745,30 @@ async function loadVoters(electionId) {
   }
 
   try {
-    const { data, error } = await supabase
-      .from("election_voters")
-      .select(`
-        id,
-        full_name,
-        department,
-        matric_number
-      `)
-      .eq("election_id", electionId)
-      .order("registered_at", { ascending: false });
+    // Preserve the full registration total for reporting, but keep
+    // unverified voter records out of the organisation-admin directory.
+    const [{ count, error: countError }, { data, error }] = await Promise.all([
+      supabase
+        .from("election_voters")
+        .select("id", { count: "exact", head: true })
+        .eq("election_id", electionId),
+      supabase
+        .from("election_voters")
+        .select(`
+          id,
+          full_name,
+          department,
+          matric_number
+        `)
+        .eq("election_id", electionId)
+        .not("email_verified_at", "is", null)
+        .order("registered_at", { ascending: false })
+    ]);
 
+    if (countError) throw countError;
     if (error) throw error;
 
+    registeredVoterTotal = count || 0;
     registeredVoters = data || [];
 
     if (voterSearchInput) {
@@ -1774,7 +1787,7 @@ async function loadVoters(electionId) {
 
 function updateVoterStatistics() {
   const totalElement = document.getElementById("voter-total");
-  if (totalElement) totalElement.textContent = registeredVoters.length.toLocaleString();
+  if (totalElement) totalElement.textContent = registeredVoterTotal.toLocaleString();
 }
 
 function maskMatricNumber(value) {
