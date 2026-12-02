@@ -907,12 +907,21 @@ async function printOwnerResultsReport(title, contentElement) {
         printWindow.document.open();
         printWindow.document.write(`<!DOCTYPE html><html><head><title>${escapeOwnerPrintText(title)} | VOTARA Results</title>
           <meta charset="utf-8"><style>
-          body{font-family:Arial,sans-serif;color:#172333;margin:32px;}h1{font-size:24px;margin:0 0 6px;}
+          body{font-family:Arial,sans-serif;color:#172333;margin:32px;}h1{font-size:24px;margin:0 0 6px;}.votara-letterhead{display:flex;align-items:center;gap:22px;padding:0 0 18px;margin:0 0 24px;border-bottom:3px solid #c7a35b}
+      .votara-wordmark{font-family:Manrope,Arial,sans-serif;font-size:30px;font-weight:800;letter-spacing:.07em;color:#142238;white-space:nowrap}
+      .votara-wordmark span,.votara-wordmark i{color:#c7a35b;font-style:normal}
+      .votara-letterhead-rule{height:34px;width:1px;background:#d7dce3}
+      .votara-letterhead-caption{font-size:10px;font-weight:700;letter-spacing:.18em;color:#596579}
+      
           .print-meta{color:#555;margin:0 0 24px;font-size:12px;}h3{margin:18px 0 10px;}
           table{width:100%;border-collapse:collapse;margin:8px 0 22px;}th,td{text-align:left;padding:10px;border:1px solid #d9dee7;}
           th{background:#f1f3f6;}.print-summary{margin-bottom:22px;}@media print{body{margin:15mm;}tr{break-inside:avoid;}}
           </style></head><body><h1>${escapeOwnerPrintText(title)}</h1>
-          <p class="print-meta">Official election results · VOTARA · Printed ${new Date().toLocaleString()}</p>
+          <header class="votara-letterhead">
+      <div class="votara-wordmark">VOTA<span>RA</span><i>.</i></div>
+      <div class="votara-letterhead-rule"></div>
+      <div class="votara-letterhead-caption">OFFICIAL ELECTION RESULTS</div>
+    </header><p class="print-meta">Official election results · Printed ${new Date().toLocaleString()}</p>
           ${summary}${report.innerHTML}</body></html>`);
         printWindow.document.close();
         printWindow.focus();
@@ -1470,7 +1479,12 @@ async function printOwnerDashboard() {
             <title>${escapeOwnerPrintText(election.title || 'Election')} | VOTARA Results</title>
             <meta charset="utf-8">
             <style>
-                body{font-family:Arial,sans-serif;color:#172333;margin:32px;line-height:1.45}
+                body{font-family:Arial,sans-serif;color:#172333;margin:32px;line-height:1.45}.votara-letterhead{display:flex;align-items:center;gap:22px;padding:0 0 18px;margin:0 0 24px;border-bottom:3px solid #c7a35b}
+      .votara-wordmark{font-family:Manrope,Arial,sans-serif;font-size:30px;font-weight:800;letter-spacing:.07em;color:#142238;white-space:nowrap}
+      .votara-wordmark span,.votara-wordmark i{color:#c7a35b;font-style:normal}
+      .votara-letterhead-rule{height:34px;width:1px;background:#d7dce3}
+      .votara-letterhead-caption{font-size:10px;font-weight:700;letter-spacing:.18em;color:#596579}
+      
                 h1{font-size:25px;margin:0 0 6px}h2{font-size:18px;margin:24px 0 8px}
                 .meta{color:#555;font-size:12px;margin:0 0 22px}
                 .summary{padding:14px 18px;border:1px solid #d9dee7;margin:18px 0 24px}
@@ -1480,7 +1494,11 @@ async function printOwnerDashboard() {
                 @media print{body{margin:15mm}.position{break-inside:avoid}}
             </style></head><body>
             <h1>${escapeOwnerPrintText(election.title || 'Election')}</h1>
-            <p class="meta">Official election results · VOTARA · Printed ${new Date().toLocaleString()}</p>
+            <header class="votara-letterhead">
+      <div class="votara-wordmark">VOTA<span>RA</span><i>.</i></div>
+      <div class="votara-letterhead-rule"></div>
+      <div class="votara-letterhead-caption">OFFICIAL ELECTION RESULTS</div>
+    </header><p class="meta">Official election results · Printed ${new Date().toLocaleString()}</p>
             <section class="summary">
                 <p><strong>Voting started:</strong> ${escapeOwnerPrintText(ownerPrintDate(election.voting_starts_at))}</p>
                 <p><strong>Voting ended:</strong> ${escapeOwnerPrintText(ownerPrintDate(election.voting_ends_at))}</p>
