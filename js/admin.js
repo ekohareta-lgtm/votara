@@ -1932,18 +1932,40 @@ const resultsContent = document.getElementById("results-content");
 
 let publishedResults = [];
 
-function printResultsReport(title, contentElement) {
-  if (!contentElement || !contentElement.children.length) return;
+async function printResultsReport(title, contentElement, election) {
+  if (!contentElement || !contentElement.children.length || !election) return;
   const printWindow = window.open("", "_blank", "width=1000,height=800");
   if (!printWindow) {
     showMessage("Allow pop-ups to print the results report.");
     return;
   }
 
+  let registeredCount = 0;
+  try {
+    const { count, error } = await supabase
+      .from("election_voters")
+      .select("id", { count: "exact", head: true })
+      .eq("election_id", election.id);
+    if (error) throw error;
+    registeredCount = count || 0;
+  } catch (error) {
+    console.error("Registered voter count could not be loaded for printing:", error);
+    printWindow.close();
+    showMessage("Could not load the total registered voter count. Please try printing again.");
+    return;
+  }
+
   const report = contentElement.cloneNode(true);
   report.querySelectorAll("button").forEach((button) => button.remove());
+  const meta = `
+    <section class="results-summary">
+      <p><strong>Election:</strong> ${escapePrintText(election.title || title)}</p>
+      <p><strong>Voting started:</strong> ${escapePrintText(formatDate(election.voting_starts_at))}</p>
+      <p><strong>Voting ended:</strong> ${escapePrintText(formatDate(election.voting_ends_at))}</p>
+      <p><strong>Total registered voters:</strong> ${registeredCount.toLocaleString()}</p>
+    </section>`;
   printWindow.document.open();
-  printWindow.document.write(`<!DOCTYPE html><html><head><title>${title} | VOTARA Results</title>
+  printWindow.document.write(`<!DOCTYPE html><html><head><title>${escapePrintText(title)} | VOTARA Results</title>
     <meta charset="utf-8"><style>
       body{font-family:Arial,sans-serif;color:#172333;margin:32px;}
       h1{font-size:24px;margin:0 0 6px;} .print-meta{color:#555;margin:0 0 24px;font-size:12px;}
@@ -1952,7 +1974,7 @@ function printResultsReport(title, contentElement) {
       .results-summary{margin-bottom:18px;} @media print{body{margin:15mm;}tr{break-inside:avoid;}}
     </style></head><body><h1>${escapePrintText(title)}</h1>
     <p class="print-meta">Official election results · VOTARA · Printed ${new Date().toLocaleString()}</p>
-    ${report.innerHTML}</body></html>`);
+    ${meta}${report.innerHTML}</body></html>`);
   printWindow.document.close();
   printWindow.focus();
   printWindow.onload = () => printWindow.print();
@@ -2000,9 +2022,10 @@ function initialiseResultsSection() {
     loadPublishedResults(resultsElectionSelect.value);
   });
 
-  document.getElementById("print-admin-results")?.addEventListener("click", () => {
-    const selected = resultsElectionSelect.selectedOptions[0]?.textContent || "Election";
-    printResultsReport(selected, resultsContent);
+  document.getElementById("print-admin-results")?.addEventListener("click", async () => {
+    const election = elections.find((item) => item.id === resultsElectionSelect.value);
+    if (!election) return;
+    await printResultsReport(election.title || "Election", resultsContent, election);
   });
 }
 
@@ -2141,6 +2164,20 @@ function renderPublishedResults() {
     table.appendChild(tbody);
     tableWrapper.appendChild(table);
     positionCard.appendChild(tableWrapper);
+
+    const ranked = [...position.candidates].map((candidate) => ({
+      name: candidate.candidate_name || "Candidate",
+      score: candidate.final_score == null ? Number(candidate.student_votes || 0) : Number(candidate.final_score)
+    }));
+    const highest = Math.max(...ranked.map((candidate) => candidate.score));
+    const winners = ranked.filter((candidate) => candidate.score === highest);
+    const winnerLine = document.createElement("p");
+    winnerLine.style.marginTop = "12px";
+    winnerLine.style.fontWeight = "700";
+    winnerLine.textContent = winners.length > 1
+      ? "Final result: Tie between " + winners.map((candidate) => candidate.name).join(", ")
+      : "Final winner: " + winners[0].name;
+    positionCard.appendChild(winnerLine);
 
     resultsContent.appendChild(positionCard);
   });
