@@ -1866,12 +1866,7 @@ const resultsContent = document.getElementById("results-content");
 let publishedResults = [];
 
 async function printResultsReport(title, contentElement, election) {
-  if (!contentElement || !contentElement.children.length || !election) return;
-  const printWindow = window.open("", "_blank", "width=1000,height=800");
-  if (!printWindow) {
-    showMessage("Allow pop-ups to print the results report.");
-    return;
-  }
+  if (!contentElement || !election || !publishedResults.length) return;
 
   let registeredCount = 0;
   try {
@@ -1883,40 +1878,85 @@ async function printResultsReport(title, contentElement, election) {
     registeredCount = count || 0;
   } catch (error) {
     console.error("Registered voter count could not be loaded for printing:", error);
-    printWindow.close();
     showMessage("Could not load the total registered voter count. Please try printing again.");
     return;
   }
 
-  const report = contentElement.cloneNode(true);
-  report.querySelectorAll("button").forEach((button) => button.remove());
-  const meta = `
-    <section class="results-summary">
-      <p><strong>Election:</strong> ${escapePrintText(election.title || title)}</p>
-      <p><strong>Voting started:</strong> ${escapePrintText(formatDate(election.voting_starts_at))}</p>
-      <p><strong>Voting ended:</strong> ${escapePrintText(formatDate(election.voting_ends_at))}</p>
-      <p><strong>Total registered voters:</strong> ${registeredCount.toLocaleString()}</p>
-    </section>`;
+  const printWindow = window.open("", "_blank", "width=1000,height=800");
+  if (!printWindow) {
+    showMessage("Allow pop-ups to print the results report.");
+    return;
+  }
+
+  const groupedResults = new Map();
+  publishedResults.forEach((result) => {
+    if (!groupedResults.has(result.position_id)) {
+      groupedResults.set(result.position_id, {
+        title: result.position_title || "Position",
+        candidates: []
+      });
+    }
+    groupedResults.get(result.position_id).candidates.push(result);
+  });
+
+  const positionsHtml = [...groupedResults.values()].map((position) => {
+    const ranked = position.candidates.map((candidate) => ({
+      name: candidate.candidate_name || "Candidate",
+      totalVotes: candidate.final_score == null
+        ? Number(candidate.student_votes || 0)
+        : Number(candidate.final_score)
+    }));
+    const rows = ranked.map((candidate) =>
+      "<tr><td>" + escapePrintText(candidate.name) + "</td><td>" +
+      candidate.totalVotes.toLocaleString(undefined, { maximumFractionDigits: 4 }) +
+      "</td></tr>"
+    ).join("");
+    const highest = Math.max(...ranked.map((candidate) => candidate.totalVotes));
+    const winners = ranked.filter((candidate) => candidate.totalVotes === highest);
+    const winnerText = winners.length > 1
+      ? "Tie between " + winners.map((candidate) => candidate.name).join(", ")
+      : winners[0]?.name || "Not available";
+
+    return '<section class="position"><h2>' + escapePrintText(position.title) +
+      '</h2><table><thead><tr><th>Candidate</th><th>Total votes</th></tr></thead><tbody>' +
+      rows + '</tbody></table><p class="winner"><strong>' +
+      (winners.length > 1 ? "Winner: " : "Winner: ") + escapePrintText(winnerText) +
+      '</strong></p></section>';
+  }).join("");
+
   printWindow.document.open();
-  printWindow.document.write(`<!DOCTYPE html><html><head><title>${escapePrintText(title)} | VOTARA Results</title>
-    <meta charset="utf-8"><style>
-      body{font-family:Arial,sans-serif;color:#172333;margin:32px;}.votara-letterhead{display:flex;align-items:center;gap:22px;padding:0 0 18px;margin:0 0 24px;border-bottom:3px solid #c7a35b}
+  printWindow.document.write(`<!DOCTYPE html><html><head>
+    <title>${escapePrintText(title)} | VOTARA Results</title>
+    <meta charset="utf-8">
+    <style>
+      body{font-family:Arial,sans-serif;color:#172333;margin:32px;line-height:1.45}
+      .votara-letterhead{display:flex;align-items:center;gap:22px;padding:0 0 18px;margin:0 0 24px;border-bottom:3px solid #c7a35b}
       .votara-wordmark{font-family:Manrope,Arial,sans-serif;font-size:30px;font-weight:800;letter-spacing:.07em;color:#142238;white-space:nowrap}
       .votara-wordmark span,.votara-wordmark i{color:#c7a35b;font-style:normal}
       .votara-letterhead-rule{height:34px;width:1px;background:#d7dce3}
       .votara-letterhead-caption{font-size:10px;font-weight:700;letter-spacing:.18em;color:#596579}
-      
-      h1{font-size:24px;margin:0 0 6px;} .print-meta{color:#555;margin:0 0 24px;font-size:12px;}
-      h3{margin:18px 0 10px;} table{width:100%;border-collapse:collapse;margin:8px 0 22px;}
-      th,td{text-align:left;padding:10px;border:1px solid #d9dee7;} th{background:#f1f3f6;}
-      .results-summary{margin-bottom:18px;} @media print{body{margin:15mm;}tr{break-inside:avoid;}}
-    </style></head><body><h1>${escapePrintText(title)}</h1>
+      h1{font-size:25px;margin:0 0 6px}h2{font-size:18px;margin:24px 0 8px}
+      .meta{color:#555;font-size:12px;margin:0 0 22px}
+      .summary{padding:14px 18px;border:1px solid #d9dee7;margin:18px 0 24px}
+      table{width:100%;border-collapse:collapse;margin:8px 0}
+      th,td{text-align:left;padding:10px;border:1px solid #d9dee7}
+      th{background:#f1f3f6}.winner{margin:10px 0 18px}
+      @media print{body{margin:15mm}.position{break-inside:avoid}}
+    </style></head><body>
+    <h1>${escapePrintText(title)}</h1>
     <header class="votara-letterhead">
       <div class="votara-wordmark">VOTA<span>RA</span><i>.</i></div>
       <div class="votara-letterhead-rule"></div>
       <div class="votara-letterhead-caption">OFFICIAL ELECTION RESULTS</div>
-    </header><p class="print-meta">Official election results · Printed ${new Date().toLocaleString()}</p>
-    ${meta}${report.innerHTML}</body></html>`);
+    </header>
+    <p class="meta">Official election results · Printed ${new Date().toLocaleString()}</p>
+    <section class="summary">
+      <p><strong>Election start time:</strong> ${escapePrintText(formatDate(election.voting_starts_at))}</p>
+      <p><strong>Election close time:</strong> ${escapePrintText(formatDate(election.voting_ends_at))}</p>
+      <p><strong>Total registered voters:</strong> ${registeredCount.toLocaleString()}</p>
+    </section>
+    ${positionsHtml}
+    </body></html>`);
   printWindow.document.close();
   printWindow.focus();
   printWindow.onload = () => printWindow.print();
