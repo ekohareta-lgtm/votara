@@ -27,6 +27,80 @@ const escapeHTML = (value = '') =>
         "'": '&#039;'
     })[character]);
 
+function maskOwnerMatricNumber(value) {
+    const matric = String(value || '').trim();
+    if (!matric) return '—';
+    if (matric.length <= 3) return '•'.repeat(matric.length);
+    return '•'.repeat(Math.max(4, matric.length - 3)) + matric.slice(-3);
+}
+
+async function loadOwnerUnverifiedVoters() {
+    const container = $('owner-unverified-voters-list');
+    const countElement = $('owner-unverified-voter-count');
+    if (!container) return;
+
+    container.textContent = 'Loading unverified voter registrations...';
+    if (countElement) countElement.textContent = '…';
+
+    try {
+        const { data, error } = await supabase
+            .from('election_voters')
+            .select('id, full_name, matric_number, department, registered_at, election_id, elections(title)')
+            .is('email_verified_at', null)
+            .order('registered_at', { ascending: false });
+
+        if (error) throw error;
+        const voters = data || [];
+        if (countElement) countElement.textContent = voters.length.toLocaleString();
+        container.replaceChildren();
+
+        if (!voters.length) {
+            container.textContent = 'There are currently no unverified voter registrations.';
+            return;
+        }
+
+        const wrapper = document.createElement('div');
+        wrapper.style.overflowX = 'auto';
+        const table = document.createElement('table');
+        table.className = 'owner-data-table';
+        const thead = document.createElement('thead');
+        const headRow = document.createElement('tr');
+        ['Voter name', 'Matric number', 'Department', 'Election', 'Registered'].forEach((label) => {
+            const th = document.createElement('th');
+            th.textContent = label;
+            headRow.appendChild(th);
+        });
+        thead.appendChild(headRow);
+        table.appendChild(thead);
+
+        const tbody = document.createElement('tbody');
+        voters.forEach((voter) => {
+            const row = document.createElement('tr');
+            [
+                voter.full_name || '—',
+                maskOwnerMatricNumber(voter.matric_number),
+                voter.department || '—',
+                voter.elections?.title || 'Election',
+                voter.registered_at
+                    ? new Date(voter.registered_at).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' })
+                    : '—'
+            ].forEach((value) => {
+                const cell = document.createElement('td');
+                cell.textContent = value;
+                row.appendChild(cell);
+            });
+            tbody.appendChild(row);
+        });
+        table.appendChild(tbody);
+        wrapper.appendChild(table);
+        container.appendChild(wrapper);
+    } catch (error) {
+        console.error('Owner unverified voter loading failed:', error);
+        container.textContent = error.message || 'Could not load unverified voter registrations.';
+        if (countElement) countElement.textContent = '—';
+    }
+}
+
 /* =========================================
    OWNER ACCESS PROTECTION
 ========================================= */
@@ -1699,12 +1773,14 @@ async function initialiseOwnerDashboard() {
     setupAdminInvitation();
     setupPlatformSettings();
     setupOwnerResultsPublication();
+    $('refresh-owner-unverified-voters')?.addEventListener('click', loadOwnerUnverifiedVoters);
     setupOwnerResultConfiguration();
 
     await Promise.all([
         loadOrganisations(),
         loadAdministrators(),
-        loadPlatformSettings()
+        loadPlatformSettings(),
+        loadOwnerUnverifiedVoters()
     ]);
 
     $('refresh-administrators')?.addEventListener(
