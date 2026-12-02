@@ -1748,14 +1748,8 @@ async function loadVoters(electionId) {
       .select(`
         id,
         full_name,
-        email,
-        phone_number,
         department,
-        matric_number,
-        registration_status,
-        registered_at,
-        email_verified_at,
-        has_voted
+        matric_number
       `)
       .eq("election_id", electionId)
       .order("registered_at", { ascending: false });
@@ -1779,45 +1773,26 @@ async function loadVoters(electionId) {
 }
 
 function updateVoterStatistics() {
-  const total = registeredVoters.length;
+  const totalElement = document.getElementById("voter-total");
+  if (totalElement) totalElement.textContent = registeredVoters.length.toLocaleString();
+}
 
-  const verified = registeredVoters.filter(
-    (voter) => Boolean(voter.email_verified_at)
-  ).length;
-
-  const pending = total - verified;
-
-  const voted = registeredVoters.filter(
-    (voter) => voter.has_voted
-  ).length;
-
-  document.getElementById("voter-total").textContent = total;
-  document.getElementById("voter-verified").textContent = verified;
-  document.getElementById("voter-pending").textContent = pending;
-  document.getElementById("voter-voted").textContent = voted;
+function maskMatricNumber(value) {
+  const matric = String(value || "").trim();
+  if (!matric) return "—";
+  if (matric.length <= 3) return "•".repeat(matric.length);
+  return "•".repeat(Math.max(4, matric.length - 3)) + matric.slice(-3);
 }
 
 function renderVoters() {
   if (!votersList) return;
 
-  const searchTerm = (voterSearchInput?.value || "")
-    .trim()
-    .toLowerCase();
-
-  const filteredVoters = registeredVoters.filter((voter) => {
-    return [
-      voter.full_name,
-      voter.email,
-      voter.matric_number,
-      voter.department,
-      voter.phone_number
-    ].some((value) =>
-      (value || "").toLowerCase().includes(searchTerm)
-    );
-  });
+  const searchTerm = (voterSearchInput?.value || "").trim().toLowerCase();
+  const filteredVoters = registeredVoters.filter((voter) => [
+    voter.full_name, voter.matric_number, voter.department
+  ].some((value) => String(value || "").toLowerCase().includes(searchTerm)));
 
   votersList.replaceChildren();
-
   if (registeredVoters.length === 0) {
     votersList.innerHTML = `
       <div class="empty-state-icon">♧</div>
@@ -1826,7 +1801,6 @@ function renderVoters() {
     `;
     return;
   }
-
   if (filteredVoters.length === 0) {
     votersList.textContent = "No voters match your search.";
     return;
@@ -1834,87 +1808,33 @@ function renderVoters() {
 
   const tableWrapper = document.createElement("div");
   tableWrapper.style.overflowX = "auto";
-
   const table = document.createElement("table");
   table.style.width = "100%";
   table.style.borderCollapse = "collapse";
-
-  const headings = [
-    "Voter",
-    "Matric number",
-    "Department",
-    "Registration",
-    "Voting status",
-    "Registered"
-  ];
-
   const header = document.createElement("thead");
   const headerRow = document.createElement("tr");
 
-  headings.forEach((heading) => {
+  ["Voter name", "Matric number", "Department"].forEach((heading) => {
     const th = document.createElement("th");
     th.textContent = heading;
     th.style.textAlign = "left";
     th.style.padding = "14px 12px";
     headerRow.appendChild(th);
   });
-
   header.appendChild(headerRow);
   table.appendChild(header);
 
   const body = document.createElement("tbody");
-
   filteredVoters.forEach((voter) => {
     const row = document.createElement("tr");
-
-    const voterCell = document.createElement("td");
-    voterCell.style.padding = "14px 12px";
-
-    const name = document.createElement("strong");
-    name.textContent = voter.full_name;
-
-    const email = document.createElement("div");
-    email.textContent = voter.email || "No email";
-    email.style.fontSize = "0.85em";
-    email.style.opacity = "0.7";
-
-    voterCell.append(name, email);
-
-    const matricCell = document.createElement("td");
-    matricCell.textContent = voter.matric_number;
-
-    const departmentCell = document.createElement("td");
-    departmentCell.textContent = voter.department;
-
-    const registrationCell = document.createElement("td");
-    const verified = Boolean(voter.email_verified_at);
-
-    registrationCell.textContent = verified
-      ? "Verified"
-      : (voter.registration_status || "Pending");
-
-    const votingCell = document.createElement("td");
-    votingCell.textContent = voter.has_voted
-      ? "Voted"
-      : "Not voted";
-
-    const dateCell = document.createElement("td");
-    dateCell.textContent = voter.registered_at
-      ? new Date(voter.registered_at).toLocaleDateString()
-      : "—";
-
-    row.append(
-      voterCell,
-      matricCell,
-      departmentCell,
-      registrationCell,
-      votingCell,
-      dateCell
-    );
-
+    [voter.full_name || "—", maskMatricNumber(voter.matric_number), voter.department || "—"].forEach((value) => {
+      const cell = document.createElement("td");
+      cell.textContent = value;
+      cell.style.padding = "14px 12px";
+      row.appendChild(cell);
+    });
     body.appendChild(row);
   });
-
   table.appendChild(body);
   tableWrapper.appendChild(table);
   votersList.appendChild(tableWrapper);
@@ -1932,27 +1852,58 @@ const resultsContent = document.getElementById("results-content");
 
 let publishedResults = [];
 
-function printResultsReport(title, contentElement) {
-  if (!contentElement || !contentElement.children.length) return;
+async function printResultsReport(title, contentElement, election) {
+  if (!contentElement || !contentElement.children.length || !election) return;
   const printWindow = window.open("", "_blank", "width=1000,height=800");
   if (!printWindow) {
     showMessage("Allow pop-ups to print the results report.");
     return;
   }
 
+  let registeredCount = 0;
+  try {
+    const { count, error } = await supabase
+      .from("election_voters")
+      .select("id", { count: "exact", head: true })
+      .eq("election_id", election.id);
+    if (error) throw error;
+    registeredCount = count || 0;
+  } catch (error) {
+    console.error("Registered voter count could not be loaded for printing:", error);
+    printWindow.close();
+    showMessage("Could not load the total registered voter count. Please try printing again.");
+    return;
+  }
+
   const report = contentElement.cloneNode(true);
   report.querySelectorAll("button").forEach((button) => button.remove());
+  const meta = `
+    <section class="results-summary">
+      <p><strong>Election:</strong> ${escapePrintText(election.title || title)}</p>
+      <p><strong>Voting started:</strong> ${escapePrintText(formatDate(election.voting_starts_at))}</p>
+      <p><strong>Voting ended:</strong> ${escapePrintText(formatDate(election.voting_ends_at))}</p>
+      <p><strong>Total registered voters:</strong> ${registeredCount.toLocaleString()}</p>
+    </section>`;
   printWindow.document.open();
-  printWindow.document.write(`<!DOCTYPE html><html><head><title>${title} | VOTARA Results</title>
+  printWindow.document.write(`<!DOCTYPE html><html><head><title>${escapePrintText(title)} | VOTARA Results</title>
     <meta charset="utf-8"><style>
-      body{font-family:Arial,sans-serif;color:#172333;margin:32px;}
+      body{font-family:Arial,sans-serif;color:#172333;margin:32px;}.votara-letterhead{display:flex;align-items:center;gap:22px;padding:0 0 18px;margin:0 0 24px;border-bottom:3px solid #c7a35b}
+      .votara-wordmark{font-family:Manrope,Arial,sans-serif;font-size:30px;font-weight:800;letter-spacing:.07em;color:#142238;white-space:nowrap}
+      .votara-wordmark span,.votara-wordmark i{color:#c7a35b;font-style:normal}
+      .votara-letterhead-rule{height:34px;width:1px;background:#d7dce3}
+      .votara-letterhead-caption{font-size:10px;font-weight:700;letter-spacing:.18em;color:#596579}
+      
       h1{font-size:24px;margin:0 0 6px;} .print-meta{color:#555;margin:0 0 24px;font-size:12px;}
       h3{margin:18px 0 10px;} table{width:100%;border-collapse:collapse;margin:8px 0 22px;}
       th,td{text-align:left;padding:10px;border:1px solid #d9dee7;} th{background:#f1f3f6;}
       .results-summary{margin-bottom:18px;} @media print{body{margin:15mm;}tr{break-inside:avoid;}}
     </style></head><body><h1>${escapePrintText(title)}</h1>
-    <p class="print-meta">Official election results · VOTARA · Printed ${new Date().toLocaleString()}</p>
-    ${report.innerHTML}</body></html>`);
+    <header class="votara-letterhead">
+      <div class="votara-wordmark">VOTA<span>RA</span><i>.</i></div>
+      <div class="votara-letterhead-rule"></div>
+      <div class="votara-letterhead-caption">OFFICIAL ELECTION RESULTS</div>
+    </header><p class="print-meta">Official election results · Printed ${new Date().toLocaleString()}</p>
+    ${meta}${report.innerHTML}</body></html>`);
   printWindow.document.close();
   printWindow.focus();
   printWindow.onload = () => printWindow.print();
@@ -2000,9 +1951,10 @@ function initialiseResultsSection() {
     loadPublishedResults(resultsElectionSelect.value);
   });
 
-  document.getElementById("print-admin-results")?.addEventListener("click", () => {
-    const selected = resultsElectionSelect.selectedOptions[0]?.textContent || "Election";
-    printResultsReport(selected, resultsContent);
+  document.getElementById("print-admin-results")?.addEventListener("click", async () => {
+    const election = elections.find((item) => item.id === resultsElectionSelect.value);
+    if (!election) return;
+    await printResultsReport(election.title || "Election", resultsContent, election);
   });
 }
 
@@ -2141,6 +2093,20 @@ function renderPublishedResults() {
     table.appendChild(tbody);
     tableWrapper.appendChild(table);
     positionCard.appendChild(tableWrapper);
+
+    const ranked = [...position.candidates].map((candidate) => ({
+      name: candidate.candidate_name || "Candidate",
+      score: candidate.final_score == null ? Number(candidate.student_votes || 0) : Number(candidate.final_score)
+    }));
+    const highest = Math.max(...ranked.map((candidate) => candidate.score));
+    const winners = ranked.filter((candidate) => candidate.score === highest);
+    const winnerLine = document.createElement("p");
+    winnerLine.style.marginTop = "12px";
+    winnerLine.style.fontWeight = "700";
+    winnerLine.textContent = winners.length > 1
+      ? "Final result: Tie between " + winners.map((candidate) => candidate.name).join(", ")
+      : "Final winner: " + winners[0].name;
+    positionCard.appendChild(winnerLine);
 
     resultsContent.appendChild(positionCard);
   });

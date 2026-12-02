@@ -27,6 +27,80 @@ const escapeHTML = (value = '') =>
         "'": '&#039;'
     })[character]);
 
+function maskOwnerMatricNumber(value) {
+    const matric = String(value || '').trim();
+    if (!matric) return '—';
+    if (matric.length <= 3) return '•'.repeat(matric.length);
+    return '•'.repeat(Math.max(4, matric.length - 3)) + matric.slice(-3);
+}
+
+async function loadOwnerUnverifiedVoters() {
+    const container = $('owner-unverified-voters-list');
+    const countElement = $('owner-unverified-voter-count');
+    if (!container) return;
+
+    container.textContent = 'Loading unverified voter registrations...';
+    if (countElement) countElement.textContent = '…';
+
+    try {
+        const { data, error } = await supabase
+            .from('election_voters')
+            .select('id, full_name, matric_number, department, registered_at, election_id, elections(title)')
+            .is('email_verified_at', null)
+            .order('registered_at', { ascending: false });
+
+        if (error) throw error;
+        const voters = data || [];
+        if (countElement) countElement.textContent = voters.length.toLocaleString();
+        container.replaceChildren();
+
+        if (!voters.length) {
+            container.textContent = 'There are currently no unverified voter registrations.';
+            return;
+        }
+
+        const wrapper = document.createElement('div');
+        wrapper.style.overflowX = 'auto';
+        const table = document.createElement('table');
+        table.className = 'owner-data-table';
+        const thead = document.createElement('thead');
+        const headRow = document.createElement('tr');
+        ['Voter name', 'Matric number', 'Department', 'Election', 'Registered'].forEach((label) => {
+            const th = document.createElement('th');
+            th.textContent = label;
+            headRow.appendChild(th);
+        });
+        thead.appendChild(headRow);
+        table.appendChild(thead);
+
+        const tbody = document.createElement('tbody');
+        voters.forEach((voter) => {
+            const row = document.createElement('tr');
+            [
+                voter.full_name || '—',
+                maskOwnerMatricNumber(voter.matric_number),
+                voter.department || '—',
+                voter.elections?.title || 'Election',
+                voter.registered_at
+                    ? new Date(voter.registered_at).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' })
+                    : '—'
+            ].forEach((value) => {
+                const cell = document.createElement('td');
+                cell.textContent = value;
+                row.appendChild(cell);
+            });
+            tbody.appendChild(row);
+        });
+        table.appendChild(tbody);
+        wrapper.appendChild(table);
+        container.appendChild(wrapper);
+    } catch (error) {
+        console.error('Owner unverified voter loading failed:', error);
+        container.textContent = error.message || 'Could not load unverified voter registrations.';
+        if (countElement) countElement.textContent = '—';
+    }
+}
+
 /* =========================================
    OWNER ACCESS PROTECTION
 ========================================= */
@@ -842,6 +916,7 @@ function setupOwnerResultConfiguration() {
 
 let ownerElectionRows = [];
 let ownerPreviewRows = [];
+let ownerPublishedRows = [];
 let selectedOwnerElection = null;
 
 function setOwnerResultsMessage(message, type = '') {
@@ -851,31 +926,90 @@ function setOwnerResultsMessage(message, type = '') {
     element.dataset.state = type;
 }
 
-function printOwnerResultsReport(title, contentElement) {
-    if (!contentElement || !contentElement.children.length) return;
+async function getOwnerRegisteredVoterCount(electionId) {
+    const { count, error } = await supabase
+        .from('election_voters')
+        .select('id', { count: 'exact', head: true })
+        .eq('election_id', electionId);
+    if (error) throw error;
+    return count || 0;
+}
+
+function ownerPrintDate(value) {
+    return value ? new Date(value).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' }) : 'Not recorded';
+}
+
+function ownerWinnerSummary(rows) {
+    const groups = new Map();
+    (rows || []).forEach((row) => {
+        if (!groups.has(row.position_id)) groups.set(row.position_id, { title: row.position_title || 'Position', rows: [] });
+        groups.get(row.position_id).rows.push(row);
+    });
+    return [...groups.values()].map((group) => {
+        const ranked = group.rows.map((row) => ({
+            name: row.candidate_name || 'Candidate',
+            score: row.final_score == null ? Number(row.student_votes || 0) : Number(row.final_score)
+        }));
+        const highest = Math.max(...ranked.map((item) => item.score));
+        const winners = ranked.filter((item) => item.score === highest);
+        return { position: group.title, winner: winners.map((item) => item.name).join(', '), tied: winners.length > 1 };
+    });
+}
+
+async function printOwnerResultsReport(title, contentElement) {
+    if (!contentElement || !contentElement.children.length || !selectedOwnerElection) return;
     const printWindow = window.open('', '_blank', 'width=1000,height=800');
     if (!printWindow) {
         setOwnerResultsMessage('Allow pop-ups to print the official results report.', 'error');
         return;
     }
-    const report = contentElement.cloneNode(true);
-    report.querySelectorAll('button').forEach((button) => button.remove());
-    const safeTitle = String(title || 'Election').replace(/[&<>"']/g, (character) => ({
+    try {
+        const registeredCount = await getOwnerRegisteredVoterCount(selectedOwnerElection.id);
+        const report = contentElement.cloneNode(true);
+        report.querySelectorAll('button').forEach((button) => button.remove());
+        const rows = selectedOwnerElection.status === 'published' ? ownerPublishedRows : ownerPreviewRows;
+        const winners = ownerWinnerSummary(rows);
+        const winnerHtml = winners.map((item) => '<p><strong>' +
+            (item.tied ? 'Tie for ' : 'Winner for ') + escapeOwnerPrintText(item.position) +
+            ':</strong> ' + escapeOwnerPrintText(item.winner) + '</p>').join('');
+        const summary = '<section class="print-summary"><p><strong>Election:</strong> ' +
+            escapeOwnerPrintText(selectedOwnerElection.title || title) +
+            '</p><p><strong>Voting started:</strong> ' + escapeOwnerPrintText(ownerPrintDate(selectedOwnerElection.voting_starts_at)) +
+            '</p><p><strong>Voting ended:</strong> ' + escapeOwnerPrintText(ownerPrintDate(selectedOwnerElection.voting_ends_at)) +
+            '</p><p><strong>Total registered voters:</strong> ' + registeredCount.toLocaleString() +
+            '</p><h3>Final winners</h3>' + winnerHtml + '</section>';
+        printWindow.document.open();
+        printWindow.document.write(`<!DOCTYPE html><html><head><title>${escapeOwnerPrintText(title)} | VOTARA Results</title>
+          <meta charset="utf-8"><style>
+          body{font-family:Arial,sans-serif;color:#172333;margin:32px;}h1{font-size:24px;margin:0 0 6px;}.votara-letterhead{display:flex;align-items:center;gap:22px;padding:0 0 18px;margin:0 0 24px;border-bottom:3px solid #c7a35b}
+      .votara-wordmark{font-family:Manrope,Arial,sans-serif;font-size:30px;font-weight:800;letter-spacing:.07em;color:#142238;white-space:nowrap}
+      .votara-wordmark span,.votara-wordmark i{color:#c7a35b;font-style:normal}
+      .votara-letterhead-rule{height:34px;width:1px;background:#d7dce3}
+      .votara-letterhead-caption{font-size:10px;font-weight:700;letter-spacing:.18em;color:#596579}
+      
+          .print-meta{color:#555;margin:0 0 24px;font-size:12px;}h3{margin:18px 0 10px;}
+          table{width:100%;border-collapse:collapse;margin:8px 0 22px;}th,td{text-align:left;padding:10px;border:1px solid #d9dee7;}
+          th{background:#f1f3f6;}.print-summary{margin-bottom:22px;}@media print{body{margin:15mm;}tr{break-inside:avoid;}}
+          </style></head><body><h1>${escapeOwnerPrintText(title)}</h1>
+          <header class="votara-letterhead">
+      <div class="votara-wordmark">VOTA<span>RA</span><i>.</i></div>
+      <div class="votara-letterhead-rule"></div>
+      <div class="votara-letterhead-caption">OFFICIAL ELECTION RESULTS</div>
+    </header><p class="print-meta">Official election results · Printed ${new Date().toLocaleString()}</p>
+          ${summary}${report.innerHTML}</body></html>`);
+        printWindow.document.close();
+        printWindow.focus();
+        printWindow.onload = () => printWindow.print();
+    } catch (error) {
+        printWindow.close();
+        setOwnerResultsMessage(error.message || 'Could not load the registered voter total for printing.', 'error');
+    }
+}
+
+function escapeOwnerPrintText(value) {
+    return String(value || '').replace(/[&<>"']/g, (character) => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     })[character]);
-    printWindow.document.open();
-    printWindow.document.write(`<!DOCTYPE html><html><head><title>${safeTitle} | VOTARA Results</title>
-      <meta charset="utf-8"><style>
-      body{font-family:Arial,sans-serif;color:#172333;margin:32px;}h1{font-size:24px;margin:0 0 6px;}
-      .print-meta{color:#555;margin:0 0 24px;font-size:12px;}h3{margin:18px 0 10px;}
-      table{width:100%;border-collapse:collapse;margin:8px 0 22px;}th,td{text-align:left;padding:10px;border:1px solid #d9dee7;}
-      th{background:#f1f3f6;}@media print{body{margin:15mm;}tr{break-inside:avoid;}}
-      </style></head><body><h1>${safeTitle}</h1>
-      <p class="print-meta">Official election results · VOTARA · Printed ${new Date().toLocaleString()}</p>
-      ${report.innerHTML}</body></html>`);
-    printWindow.document.close();
-    printWindow.focus();
-    printWindow.onload = () => printWindow.print();
 }
 
 function renderPublishedOwnerResults(rows) {
@@ -925,7 +1059,20 @@ function renderPublishedOwnerResults(rows) {
                 .forEach((value) => { const td = document.createElement('td'); td.textContent = value; row.appendChild(td); });
             tbody.appendChild(row);
         });
-        table.appendChild(tbody); tableWrap.appendChild(table); wrapper.appendChild(tableWrap); container.appendChild(wrapper);
+        table.appendChild(tbody); tableWrap.appendChild(table); wrapper.appendChild(tableWrap);
+        const ranked = group.rows.map((result) => ({
+            name: result.candidate_name || 'Candidate',
+            score: result.final_score == null ? Number(result.student_votes || 0) : Number(result.final_score)
+        }));
+        const highest = Math.max(...ranked.map((item) => item.score));
+        const winners = ranked.filter((item) => item.score === highest);
+        const winnerLine = document.createElement('p');
+        winnerLine.style.fontWeight = '700';
+        winnerLine.textContent = winners.length > 1
+            ? 'Final result: Tie between ' + winners.map((item) => item.name).join(', ')
+            : 'Final winner: ' + winners[0].name;
+        wrapper.appendChild(winnerLine);
+        container.appendChild(wrapper);
     });
 }
 
@@ -938,8 +1085,9 @@ async function loadPublishedOwnerResults(election) {
     try {
         const { data, error } = await supabase.rpc('get_published_election_results', { p_election_id: election.id });
         if (error) throw error;
-        renderPublishedOwnerResults(data || []);
-        if (button) button.hidden = !(data || []).length;
+        ownerPublishedRows = data || [];
+        renderPublishedOwnerResults(ownerPublishedRows);
+        if (button) button.hidden = !ownerPublishedRows.length;
     } catch (error) {
         console.error('Published owner results loading failed:', error);
         container.textContent = error.message || 'Unable to load official published results.';
@@ -1014,6 +1162,18 @@ function renderOwnerResultsPreview(rows) {
         table.appendChild(tbody);
         tableWrap.appendChild(table);
         wrapper.appendChild(tableWrap);
+        const ranked = group.rows.map((result) => ({
+            name: result.candidate_name || 'Candidate',
+            score: result.final_score == null ? Number(result.student_votes || 0) : Number(result.final_score)
+        }));
+        const highest = Math.max(...ranked.map((item) => item.score));
+        const winners = ranked.filter((item) => item.score === highest);
+        const winnerLine = document.createElement('p');
+        winnerLine.style.fontWeight = '700';
+        winnerLine.textContent = winners.length > 1
+            ? 'Final result: Tie between ' + winners.map((item) => item.name).join(', ')
+            : 'Final winner: ' + winners[0].name;
+        wrapper.appendChild(winnerLine);
         container.appendChild(wrapper);
     });
 }
@@ -1316,41 +1476,118 @@ async function publishOwnerResults() {
     }
 }
 
-function printOwnerDashboard() {
-    const content = document.querySelector('.owner-content');
-    if (!content) return;
-
-    const printWindow = window.open('', '_blank', 'width=1100,height=850');
-    if (!printWindow) {
-        window.alert('Allow pop-ups to print the owner dashboard.');
+async function printOwnerDashboard() {
+    const election = selectedOwnerElection;
+    if (!election) {
+        window.alert('Select an election in Results publication before printing its report.');
         return;
     }
 
-    const report = content.cloneNode(true);
-    report.querySelectorAll('button').forEach((button) => button.remove());
-    report.querySelectorAll('.owner-modal, [role="dialog"]').forEach((element) => element.remove());
+    const rows = election.status === 'published' ? ownerPublishedRows : ownerPreviewRows;
+    if (!rows.length) {
+        window.alert('Load or collate the election results before printing.');
+        return;
+    }
 
-    printWindow.document.open();
-    printWindow.document.write(`<!DOCTYPE html><html><head>
-        <title>VOTARA | Platform Owner Dashboard</title>
-        <meta charset="utf-8">
-        <link rel="stylesheet" href="./css/style.css">
-        <link rel="stylesheet" href="./css/owner.css">
-        <style>
-            body{background:#fff!important;padding:24px;color:#172333}
-            .owner-content{max-width:none!important;padding:0!important}
-            .owner-section{break-inside:avoid-page}
-            button,.owner-sidebar,.owner-topbar-actions{display:none!important}
-            input,select,textarea{border:0!important;background:transparent!important;color:#172333!important}
-            @media print{body{padding:12mm}.owner-section{break-inside:avoid-page}}
-        </style>
-    </head><body><main class="owner-main"><header class="owner-topbar">
-        <div class="owner-topbar-heading"><span class="owner-eyebrow">VOTARA PLATFORM</span>
-        <h1>Platform Owner Dashboard</h1><p>Printed ${new Date().toLocaleString()}</p></div>
-    </header><div class="owner-content">${report.innerHTML}</div></main></body></html>`);
-    printWindow.document.close();
-    printWindow.focus();
-    printWindow.onload = () => printWindow.print();
+    const includeCalculation = window.confirm(
+        'Include the student-vote and judge-score calculation method in this printout?\\n\\nOK = Include calculation method\\nCancel = Omit calculation method'
+    );
+
+    const printWindow = window.open('', '_blank', 'width=1100,height=850');
+    if (!printWindow) {
+        window.alert('Allow pop-ups to print the election report.');
+        return;
+    }
+
+    try {
+        const registeredCount = await getOwnerRegisteredVoterCount(election.id);
+        const methodLabels = {
+            student_only: 'Student votes only',
+            direct_addition: 'Student votes + judge points',
+            weighted: 'Weighted student and judge scores',
+            separate: 'Student and judge results reported separately'
+        };
+        const method = rows[0]?.calculation_method;
+        const methodHtml = includeCalculation && method
+            ? '<p><strong>Calculation method:</strong> ' + escapeOwnerPrintText(methodLabels[method] || method) + '</p>'
+            : '';
+
+        const groups = new Map();
+        rows.forEach((row) => {
+            if (!groups.has(row.position_id)) {
+                groups.set(row.position_id, { title: row.position_title || 'Position', rows: [] });
+            }
+            groups.get(row.position_id).rows.push(row);
+        });
+
+        const positionsHtml = [...groups.values()].map((group) => {
+            const candidateRows = group.rows.map((row) => {
+                const finalScore = row.final_score == null
+                    ? 'Reported separately'
+                    : Number(row.final_score).toLocaleString(undefined, { maximumFractionDigits: 4 });
+                const judgeScore = row.judge_score == null
+                    ? 'Not applicable'
+                    : Number(row.judge_score).toLocaleString(undefined, { maximumFractionDigits: 4 });
+                return '<tr><td>' + escapeOwnerPrintText(row.candidate_name || 'Candidate') +
+                    '</td><td>' + Number(row.student_votes || 0).toLocaleString() +
+                    '</td><td>' + judgeScore + '</td><td>' + finalScore + '</td></tr>';
+            }).join('');
+
+            const ranked = group.rows.map((row) => ({
+                name: row.candidate_name || 'Candidate',
+                score: row.final_score == null ? Number(row.student_votes || 0) : Number(row.final_score)
+            }));
+            const highest = Math.max(...ranked.map((item) => item.score));
+            const winners = ranked.filter((item) => item.score === highest);
+            const winnerNames = winners.map((item) => item.name).join(', ');
+            const winnerLabel = winners.length > 1 ? 'Final result: Tie between ' : 'Final winner: ';
+
+            return '<section class="position"><h2>' + escapeOwnerPrintText(group.title) +
+                '</h2><table><thead><tr><th>Candidate</th><th>Student votes</th><th>Judge score</th><th>Final score</th></tr></thead>' +
+                '<tbody>' + candidateRows + '</tbody></table><p class="winner"><strong>' +
+                winnerLabel + escapeOwnerPrintText(winnerNames) + '</strong></p></section>';
+        }).join('');
+
+        printWindow.document.open();
+        printWindow.document.write(`<!DOCTYPE html><html><head>
+            <title>${escapeOwnerPrintText(election.title || 'Election')} | VOTARA Results</title>
+            <meta charset="utf-8">
+            <style>
+                body{font-family:Arial,sans-serif;color:#172333;margin:32px;line-height:1.45}.votara-letterhead{display:flex;align-items:center;gap:22px;padding:0 0 18px;margin:0 0 24px;border-bottom:3px solid #c7a35b}
+      .votara-wordmark{font-family:Manrope,Arial,sans-serif;font-size:30px;font-weight:800;letter-spacing:.07em;color:#142238;white-space:nowrap}
+      .votara-wordmark span,.votara-wordmark i{color:#c7a35b;font-style:normal}
+      .votara-letterhead-rule{height:34px;width:1px;background:#d7dce3}
+      .votara-letterhead-caption{font-size:10px;font-weight:700;letter-spacing:.18em;color:#596579}
+      
+                h1{font-size:25px;margin:0 0 6px}h2{font-size:18px;margin:24px 0 8px}
+                .meta{color:#555;font-size:12px;margin:0 0 22px}
+                .summary{padding:14px 18px;border:1px solid #d9dee7;margin:18px 0 24px}
+                table{width:100%;border-collapse:collapse;margin:8px 0}
+                th,td{text-align:left;padding:10px;border:1px solid #d9dee7}
+                th{background:#f1f3f6}.winner{margin:10px 0 18px}
+                @media print{body{margin:15mm}.position{break-inside:avoid}}
+            </style></head><body>
+            <h1>${escapeOwnerPrintText(election.title || 'Election')}</h1>
+            <header class="votara-letterhead">
+      <div class="votara-wordmark">VOTA<span>RA</span><i>.</i></div>
+      <div class="votara-letterhead-rule"></div>
+      <div class="votara-letterhead-caption">OFFICIAL ELECTION RESULTS</div>
+    </header><p class="meta">Official election results · Printed ${new Date().toLocaleString()}</p>
+            <section class="summary">
+                <p><strong>Voting started:</strong> ${escapeOwnerPrintText(ownerPrintDate(election.voting_starts_at))}</p>
+                <p><strong>Voting ended:</strong> ${escapeOwnerPrintText(ownerPrintDate(election.voting_ends_at))}</p>
+                <p><strong>Total registered voters:</strong> ${registeredCount.toLocaleString()}</p>
+                ${methodHtml}
+            </section>
+            ${positionsHtml}
+            </body></html>`);
+        printWindow.document.close();
+        printWindow.focus();
+        printWindow.onload = () => printWindow.print();
+    } catch (error) {
+        printWindow.close();
+        setOwnerResultsMessage(error.message || 'Could not prepare the election printout.', 'error');
+    }
 }
 
 function setupOwnerResultsPublication() {
@@ -1358,6 +1595,7 @@ function setupOwnerResultsPublication() {
     const select = $('owner-results-election');
     select?.addEventListener('change', async () => {
         ownerPreviewRows = [];
+        ownerPublishedRows = [];
         ownerJudgeScoreRows = [];
         $('owner-results-preview').textContent = 'Select “Collate and preview” to calculate results. Published elections cannot be republished.';
         updateOwnerResultsControls();
@@ -1535,12 +1773,14 @@ async function initialiseOwnerDashboard() {
     setupAdminInvitation();
     setupPlatformSettings();
     setupOwnerResultsPublication();
+    $('refresh-owner-unverified-voters')?.addEventListener('click', loadOwnerUnverifiedVoters);
     setupOwnerResultConfiguration();
 
     await Promise.all([
         loadOrganisations(),
         loadAdministrators(),
-        loadPlatformSettings()
+        loadPlatformSettings(),
+        loadOwnerUnverifiedVoters()
     ]);
 
     $('refresh-administrators')?.addEventListener(

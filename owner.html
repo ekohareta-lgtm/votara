@@ -60,6 +60,11 @@
                 <span>Election management</span>
             </a>
 
+            <a href="#unverified-voters" class="owner-nav-link" data-section="unverified-voters">
+                <span class="owner-nav-icon">♙</span>
+                <span>Unverified voters</span>
+            </a>
+
             <a href="#results-management" class="owner-nav-link" data-section="results-management">
                 <span class="owner-nav-icon">▥</span>
                 <span>Results publication</span>
@@ -275,6 +280,29 @@
                     </div>
                     <div id="owner-election-management-list">
                         <p class="owner-loading">Loading elections...</p>
+                    </div>
+                </div>
+            </section>
+
+            <section id="unverified-voters" class="owner-section">
+                <div class="owner-section-heading">
+                    <div>
+                        <span class="owner-eyebrow">REGISTRATION OVERSIGHT</span>
+                        <h2>Unverified voters</h2>
+                        <p>Platform-wide view of voter registrations that have not completed email verification.</p>
+                    </div>
+                    <button type="button" id="refresh-owner-unverified-voters" class="owner-button owner-button-secondary">↻ Refresh</button>
+                </div>
+                <div class="owner-panel">
+                    <div class="owner-panel-heading">
+                        <div>
+                            <h3>Pending verification</h3>
+                            <p>Matriculation numbers are masked in this view.</p>
+                        </div>
+                        <strong id="owner-unverified-voter-count">—</strong>
+                    </div>
+                    <div id="owner-unverified-voters-list">
+                        <p class="owner-loading">Loading unverified voter registrations...</p>
                     </div>
                 </div>
             </section>
