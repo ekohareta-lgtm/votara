@@ -1483,13 +1483,74 @@ async function printOwnerDashboard() {
         return;
     }
 
-    const rows = election.status === 'published' ? ownerPublishedRows : ownerPreviewRows;
+    let rows = election.status === 'published' ? ownerPublishedRows : ownerPreviewRows;
+    let isPreElectionPreview = false;
+
+    // Allow the platform owner to test the report layout before voting begins.
+    // This is a read-only preview: it does not collate, publish, or alter election data.
+    if (!rows.length && election.status !== 'published') {
+        try {
+            const [positionsResult, candidatesResult] = await Promise.all([
+                supabase
+                    .from('positions')
+                    .select('id, title, display_order')
+                    .eq('election_id', election.id)
+                    .order('display_order', { ascending: true }),
+                supabase
+                    .from('candidates')
+                    .select('id, position_id, full_name, display_order')
+                    .eq('election_id', election.id)
+                    .eq('status', 'approved')
+                    .order('display_order', { ascending: true })
+            ]);
+
+            if (positionsResult.error) throw positionsResult.error;
+            if (candidatesResult.error) throw candidatesResult.error;
+
+            const candidatesByPosition = new Map();
+            (candidatesResult.data || []).forEach((candidate) => {
+                if (!candidatesByPosition.has(candidate.position_id)) {
+                    candidatesByPosition.set(candidate.position_id, []);
+                }
+                candidatesByPosition.get(candidate.position_id).push(candidate);
+            });
+
+            rows = (positionsResult.data || []).flatMap((position) => {
+                const positionCandidates = candidatesByPosition.get(position.id) || [];
+                if (!positionCandidates.length) {
+                    return [{
+                        position_id: position.id,
+                        position_title: position.title,
+                        candidate_name: 'No approved candidates',
+                        student_votes: 0,
+                        judge_score: null,
+                        final_score: 0,
+                        is_preview_placeholder: true
+                    }];
+                }
+                return positionCandidates.map((candidate) => ({
+                    position_id: position.id,
+                    position_title: position.title,
+                    candidate_name: candidate.full_name || 'Candidate',
+                    student_votes: 0,
+                    judge_score: null,
+                    final_score: 0
+                }));
+            });
+            isPreElectionPreview = true;
+        } catch (error) {
+            console.error('Pre-election print preview data could not be loaded:', error);
+            window.alert(error.message || 'Could not prepare the pre-election print preview.');
+            return;
+        }
+    }
+
     if (!rows.length) {
-        window.alert('Load or collate the election results before printing.');
+        window.alert('There are no positions to include in this election report yet.');
         return;
     }
 
-    const includeCalculation = window.confirm(
+    const includeCalculation = !isPreElectionPreview && window.confirm(
         'Include the student-vote and judge-score calculation method in this printout?\\n\\nOK = Include calculation method\\nCancel = Omit calculation method'
     );
 
@@ -1542,10 +1603,13 @@ async function printOwnerDashboard() {
             const winnerNames = winners.map((item) => item.name).join(', ');
             const winnerLabel = winners.length > 1 ? 'Final result: Tie between ' : 'Final winner: ';
 
+            const outcomeHtml = isPreElectionPreview
+                ? '<p class="winner"><strong>No winner declared. This is a pre-election layout preview.</strong></p>'
+                : '<p class="winner"><strong>' + winnerLabel + escapeOwnerPrintText(winnerNames) + '</strong></p>';
+
             return '<section class="position"><h2>' + escapeOwnerPrintText(group.title) +
                 '</h2><table><thead><tr><th>Candidate</th><th>Student votes</th><th>Judge score</th><th>Final score</th></tr></thead>' +
-                '<tbody>' + candidateRows + '</tbody></table><p class="winner"><strong>' +
-                winnerLabel + escapeOwnerPrintText(winnerNames) + '</strong></p></section>';
+                '<tbody>' + candidateRows + '</tbody></table>' + outcomeHtml + '</section>';
         }).join('');
 
         printWindow.document.open();
@@ -1571,8 +1635,8 @@ async function printOwnerDashboard() {
             <header class="votara-letterhead">
       <div class="votara-wordmark">VOTA<span>RA</span><i>.</i></div>
       <div class="votara-letterhead-rule"></div>
-      <div class="votara-letterhead-caption">OFFICIAL ELECTION RESULTS</div>
-    </header><p class="meta">Official election results · Printed ${new Date().toLocaleString()}</p>
+      <div class="votara-letterhead-caption">${isPreElectionPreview ? 'PRE-ELECTION PRINT PREVIEW' : 'OFFICIAL ELECTION RESULTS'}</div>
+    </header><p class="meta">${isPreElectionPreview ? 'Layout preview only · Not official results · Printed ' : 'Official election results · Printed '}${new Date().toLocaleString()}</p>
             <section class="summary">
                 <p><strong>Voting started:</strong> ${escapeOwnerPrintText(ownerPrintDate(election.voting_starts_at))}</p>
                 <p><strong>Voting ended:</strong> ${escapeOwnerPrintText(ownerPrintDate(election.voting_ends_at))}</p>
